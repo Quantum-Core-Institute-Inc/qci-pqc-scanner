@@ -275,6 +275,13 @@ PATTERNS = [
     (r"ike=3des|3des-sha1", "3DES", QuantumStatus.WEAK, True, "cipher"),
 
     # LMS and XMSS: stateful hash-based signatures, used for firmware.
+
+    # TypeScript and C# forms the corpus uses.
+    (r"createCipheriv\s*\(\s*[\"']aes-256-cbc", "AES", QuantumStatus.SAFE_SYMMETRIC, False, "cipher"),
+    (r"createCipheriv\s*\(\s*[\"']des-ede3", "3DES", QuantumStatus.WEAK, True, "cipher"),
+    (r"SHA384\.Create|SHA384Managed", "SHA-384", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
+    (r"TripleDES\.Create|TripleDESCryptoServiceProvider", "3DES", QuantumStatus.WEAK, True, "cipher"),
+    (r"RSACryptoServiceProvider|RSA\.Create", "RSA", QuantumStatus.VULNERABLE, False, "sign"),
     (r"\bLMS(?:[_-]|\b)|lms_verify|LMSigParameters|LMOTS_", "LMS", QuantumStatus.PQC, False, "sign"),
     (r"0x9E3779B9|TEA_DELTA", "TEA", QuantumStatus.WEAK, True, "cipher"),
     (r"\bXMSS(?:[_-]|\b)|XMSSParameterSpec", "XMSS", QuantumStatus.PQC, False, "sign"),
