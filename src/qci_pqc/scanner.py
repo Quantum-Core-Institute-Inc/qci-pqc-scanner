@@ -509,6 +509,10 @@ def scan_path(root: Path) -> Iterator[Finding]:
                 continue
             # Remove inline comments before matching (Python/JS style)
             code_part = _expand_constants(line, consts)
+            # Join adjacent string literals. "s"+"ha"+"1" is sha1. Base64 and
+            # character codes are still out of scope.
+            code_part = re.sub(r'["\']([^"\']*)["\']\s*\+\s*["\']([^"\']*)["\']', r'"\1\2"', code_part)
+            code_part = re.sub(r'["\']([^"\']*)["\']\s*\+\s*["\']([^"\']*)["\']', r'"\1\2"', code_part)
             for alias, real in aliases.items():
                 code_part = re.sub(rf"\b{alias}\.", real + ".", code_part)
             if "#" in code_part and not code_part.strip().startswith("-----"):
