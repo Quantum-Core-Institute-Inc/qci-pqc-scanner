@@ -41,7 +41,7 @@ PATTERNS = [
     (r"\bDH\b|dh\.generate_parameters|KeyAgreement\.getInstance\(\s*\"DH", "DH", QuantumStatus.VULNERABLE, False, "keygen"),
     (r"HMAC\b|hmac\.new\b|Mac\.getInstance\(\s*\"Hmac", "HMAC", QuantumStatus.SAFE_SYMMETRIC, False, "mac"),
     (r"PBKDF2|pbkdf2_hmac|PBEKeySpec", "PBKDF2", QuantumStatus.SAFE_SYMMETRIC, False, "kdf"),
-    (r"hashlib\.sha3_256|SHA3-256|sha3\.Sum256", "SHA3-256", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
+    (r"hashlib\.sha3_256|SHA3-256|sha3\.Sum256|EVP_sha3_256|SHA3_256\.HashData|createHash\s*\(\s*[\"']sha3-256", "SHA3-256", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
     (r"hashlib\.sha3_384|SHA3-384", "SHA3-384", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
     (r"hashlib\.sha3_512|SHA3-512|sha3\.Sum512", "SHA3-512", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
     (r"X25519MLKEM768|X25519Kyber768Draft00|x25519_mlkem768", "X25519MLKEM768", QuantumStatus.HYBRID, False, "kem"),
@@ -144,7 +144,7 @@ PATTERNS = [
     # === Envoy / PostgreSQL ===
     (r"tls_minimum_protocol_version:\s*TLSv1_0|ssl_min_protocol_version\s*=\s*\"TLSv1\"", "TLS-1.0", QuantumStatus.WEAK, True, "protocol"),
     (r"cipher_suites:.*AES|ssl_ciphers\s*=", "AES", QuantumStatus.SAFE_SYMMETRIC, False, "cipher"),
-    (r"tls_certificate_sds|ssl_cert_file|tls\.crt:", "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
+    (r"tls_certificate_sds|ssl_cert_file|tls\.crt:\s", "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
 
     # === Terraform / CloudFormation ===
     (r"aws_kms_key|kms_key_id|CustomerMasterKeySpec\s*=\s*\"RSA", "RSA", QuantumStatus.VULNERABLE, False, "key"),
@@ -225,7 +225,7 @@ PATTERNS = [
     (r"EVP_sha1\b", "SHA-1", QuantumStatus.WEAK, True, "hash"),
     (r"EVP_md5\b", "MD5", QuantumStatus.WEAK, True, "hash"),
     (r"EVP_sha256\b", "SHA-256", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
-    (r"EVP_sha3_256\b", "SHA-3", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
+    (r"EVP_sha3_256\b", "SHA3-256", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
     (r"EVP_aes_128_ecb|EVP_aes_128_cbc", "AES", QuantumStatus.SAFE_SYMMETRIC, False, "cipher"),
     (r"EVP_des_ede3|DES_ede3", "3DES", QuantumStatus.WEAK, True, "cipher"),
     (r"EVP_PKEY_X25519|EVP_PKEY_ED25519", "X25519", QuantumStatus.VULNERABLE, False, "kex"),
@@ -283,7 +283,7 @@ PATTERNS = [
     (r"TripleDES\.Create|TripleDESCryptoServiceProvider", "3DES", QuantumStatus.WEAK, True, "cipher"),
     (r"RSACryptoServiceProvider|RSA\.Create", "RSA", QuantumStatus.VULNERABLE, False, "sign"),
     (r"\bLMS(?:[_-]|\b)|lms_verify|LMSigParameters|LMOTS_", "LMS", QuantumStatus.PQC, False, "sign"),
-    (r"0x9E3779B9|TEA_DELTA", "TEA", QuantumStatus.WEAK, True, "cipher"),
+    (r"TEA_DELTA|0x9E3779B9.*[Tt][Ee][Aa]|[Tt][Ee][Aa].*0x9E3779B9", "TEA", QuantumStatus.WEAK, True, "cipher"),
     (r"\bXMSS(?:[_-]|\b)|XMSSParameterSpec", "XMSS", QuantumStatus.PQC, False, "sign"),
     # FN-DSA (FIPS 206 draft, formerly Falcon)
     (r"\bfn-?dsa\b|\bfalcon\b", "FN-DSA", QuantumStatus.PQC, False, "sign"),
