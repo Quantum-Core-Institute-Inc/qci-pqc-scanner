@@ -283,7 +283,7 @@ PATTERNS = [
     (r"TripleDES\.Create|TripleDESCryptoServiceProvider", "3DES", QuantumStatus.WEAK, True, "cipher"),
     (r"RSACryptoServiceProvider|RSA\.Create", "RSA", QuantumStatus.VULNERABLE, False, "sign"),
     (r"\bLMS(?:[_-]|\b)|lms_verify|LMSigParameters|LMOTS_", "LMS", QuantumStatus.PQC, False, "sign"),
-    (r"0x9E3779B9|TEA_DELTA", "TEA", QuantumStatus.WEAK, True, "cipher"),
+    (r"\btea(?:_?delta)?\b|\bdelta\s*=\s*0x9E3779B9\b", "TEA", QuantumStatus.WEAK, True, "cipher"),
     (r"\bXMSS(?:[_-]|\b)|XMSSParameterSpec", "XMSS", QuantumStatus.PQC, False, "sign"),
     # FN-DSA (FIPS 206 draft, formerly Falcon)
     (r"\bfn-?dsa\b|\bfalcon\b", "FN-DSA", QuantumStatus.PQC, False, "sign"),
