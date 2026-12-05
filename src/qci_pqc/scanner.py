@@ -688,7 +688,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
                         parameter_set=param,
                     )
         # Additional structured inspection for certificates / keys
-        if path.suffix.lower() in {".pem", ".crt", ".cer", ".key"} or "BEGIN CERTIFICATE" in text or "PRIVATE KEY" in text:
+        if path.suffix.lower() in {".pem", ".crt", ".cer", ".key", ".der"} or "BEGIN CERTIFICATE" in text or "PRIVATE KEY" in text:
             for extra in inspect_pem(path, root):
                 finding_id += 1
                 extra.id = f"QCI-{finding_id:04d}"
