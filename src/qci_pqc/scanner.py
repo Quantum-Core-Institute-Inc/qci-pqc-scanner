@@ -41,7 +41,9 @@ PATTERNS = [
     (r"\bDH\b|dh\.generate_parameters|KeyAgreement\.getInstance\(\s*\"DH", "DH", QuantumStatus.VULNERABLE, False, "keygen"),
     (r"HMAC\b|hmac\.new\b|Mac\.getInstance\(\s*\"Hmac", "HMAC", QuantumStatus.SAFE_SYMMETRIC, False, "mac"),
     (r"PBKDF2|pbkdf2_hmac|PBEKeySpec", "PBKDF2", QuantumStatus.SAFE_SYMMETRIC, False, "kdf"),
-    (r"hashlib\.sha3_|SHA3-|SHA-3|hashes\.SHA3_", "SHA-3", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
+    (r"hashlib\.sha3_256|SHA3-256|sha3\.Sum256", "SHA3-256", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
+    (r"hashlib\.sha3_384|SHA3-384", "SHA3-384", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
+    (r"hashlib\.sha3_512|SHA3-512|sha3\.Sum512", "SHA3-512", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
     (r"X25519MLKEM768|X25519Kyber768Draft00|x25519_mlkem768", "X25519MLKEM768", QuantumStatus.HYBRID, False, "kem"),
 
     # Tier 1 API names without module prefix
@@ -274,6 +276,7 @@ PATTERNS = [
 
     # LMS and XMSS: stateful hash-based signatures, used for firmware.
     (r"\bLMS(?:[_-]|\b)|lms_verify|LMSigParameters|LMOTS_", "LMS", QuantumStatus.PQC, False, "sign"),
+    (r"0x9E3779B9|TEA_DELTA", "TEA", QuantumStatus.WEAK, True, "cipher"),
     (r"\bXMSS(?:[_-]|\b)|XMSSParameterSpec", "XMSS", QuantumStatus.PQC, False, "sign"),
     # FN-DSA (FIPS 206 draft, formerly Falcon)
     (r"\bfn-?dsa\b|\bfalcon\b", "FN-DSA", QuantumStatus.PQC, False, "sign"),
