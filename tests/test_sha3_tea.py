@@ -14,3 +14,8 @@ def test_tea_delta(tmp_path):
     (tmp_path / "a.java").write_text("final int delta = 0x9E3779B9;\n")
     hits = [h for h in scan_path(tmp_path) if h.family == "TEA"]
     assert hits
+
+def test_unrelated_delta_constant_is_not_tea(tmp_path):
+    (tmp_path / "a.java").write_text("final int roundConstant = 0x9E3779B9;\n")
+    hits = [h for h in scan_path(tmp_path) if h.family == "TEA"]
+    assert not hits
