@@ -144,7 +144,7 @@ PATTERNS = [
     # === Envoy / PostgreSQL ===
     (r"tls_minimum_protocol_version:\s*TLSv1_0|ssl_min_protocol_version\s*=\s*\"TLSv1\"", "TLS-1.0", QuantumStatus.WEAK, True, "protocol"),
     (r"cipher_suites:.*AES|ssl_ciphers\s*=", "AES", QuantumStatus.SAFE_SYMMETRIC, False, "cipher"),
-    (r"tls_certificate_sds|ssl_cert_file", "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
+    (r"tls_certificate_sds|ssl_cert_file|tls\.crt:", "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
 
     # === Terraform / CloudFormation ===
     (r"aws_kms_key|kms_key_id|CustomerMasterKeySpec\s*=\s*\"RSA", "RSA", QuantumStatus.VULNERABLE, False, "key"),
