@@ -7,7 +7,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CycloneDX 1.6](https://img.shields.io/badge/CycloneDX-1.6-green.svg)](https://cyclonedx.org/)
 
-**Version:** 2.3.4.7
+**Version:** 2.3.4.8
+
+**2.3.4.8** ships what main already has: SHA3 by size, TEA, LMS and XMSS by SPKI OID, and the finding page. Release notes: [RELEASE-2.3.4.8.md](RELEASE-2.3.4.8.md).
 
 **2.3.4.7** reads dependency versions from lockfiles, detects LMS and XMSS, and states when key exchange and signatures differ. A waiver key matches. Release notes: [RELEASE-2.3.4.7.md](RELEASE-2.3.4.7.md).
 
@@ -369,6 +371,7 @@ This project is an independent implementation.
 
 | Version | Summary |
 |---|---|
+| 2.3.4.8 | SHA3 by size, TEA, LMS/XMSS keys. |
 | 2.3.4.7 | Versions from lockfiles. LMS and XMSS. Role summary. |
 | 2.3.4.5 | Minified JavaScript, compiled Java and native binaries read instead of skipped. |
 | 2.3.4.4 | Not tagged. TLS cipher suites reported one by one. Protocol versions from more servers and languages. |
