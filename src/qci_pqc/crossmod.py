@@ -31,6 +31,9 @@ def collect_constants(root: Path) -> dict[str, str]:
             constants[m.group(1)] = m.group(2)
         for m in re.finditer(r"(?:const|let)\s+([A-Z][A-Z0-9_]*)\s*=\s*[\"']([^\"']+)[\"']", text):
             constants[m.group(1)] = m.group(2)
+        # Go const block: HashAlg = "sha1"
+        for m in re.finditer(r"^\s*([A-Z][A-Za-z0-9_]*)\s*=\s*[\"']([^\"']+)[\"']", text, re.M):
+            constants[m.group(1)] = m.group(2)
     return constants
 
 
