@@ -282,6 +282,10 @@ PATTERNS = [
     (r"SHA384\.Create|SHA384Managed", "SHA-384", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
     (r"TripleDES\.Create|TripleDESCryptoServiceProvider", "3DES", QuantumStatus.WEAK, True, "cipher"),
     (r"RSACryptoServiceProvider|RSA\.Create", "RSA", QuantumStatus.VULNERABLE, False, "sign"),
+
+    # Asset and indirection forms.
+    (r"BEGIN (?:RSA |EC )?PRIVATE KEY|BEGIN CERTIFICATE", "Private-Key", QuantumStatus.VULNERABLE, False, "key"),
+    (r"getattr\s*\(\s*hashes\s*,|functools\.partial\s*\(\s*hmac\.new", "HMAC", QuantumStatus.WEAK, True, "mac"),
     (r"\bLMS(?:[_-]|\b)|lms_verify|LMSigParameters|LMOTS_", "LMS", QuantumStatus.PQC, False, "sign"),
     (r"\bTEA_DELTA\b|\bdelta\s*=\s*0x9E3779B9\b|0x9E3779B9.*\bTEA\b|\bTEA\b.*0x9E3779B9|\btea(?:_?delta)?\b", "TEA", QuantumStatus.WEAK, True, "cipher"),
     (r"\bXMSS(?:[_-]|\b)|XMSSParameterSpec", "XMSS", QuantumStatus.PQC, False, "sign"),
