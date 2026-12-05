@@ -144,7 +144,7 @@ PATTERNS = [
     # === Envoy / PostgreSQL ===
     (r"tls_minimum_protocol_version:\s*TLSv1_0|ssl_min_protocol_version\s*=\s*\"TLSv1\"", "TLS-1.0", QuantumStatus.WEAK, True, "protocol"),
     (r"cipher_suites:.*AES|ssl_ciphers\s*=", "AES", QuantumStatus.SAFE_SYMMETRIC, False, "cipher"),
-    (r"tls_certificate_sds|ssl_cert_file", "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
+    (r"tls_certificate_sds|ssl_cert_file|tls\.crt:", "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
 
     # === Terraform / CloudFormation ===
     (r"aws_kms_key|kms_key_id|CustomerMasterKeySpec\s*=\s*\"RSA", "RSA", QuantumStatus.VULNERABLE, False, "key"),
@@ -315,7 +315,13 @@ PATTERNS = [
     # === Certificates & TLS / SSH configs ===
     (r"-----BEGIN CERTIFICATE-----", "X509-Cert", QuantumStatus.UNKNOWN, False, "cert"),
     (r"-----BEGIN RSA PRIVATE KEY-----|-----BEGIN EC PRIVATE KEY-----", "Private-Key", QuantumStatus.VULNERABLE, False, "key"),
+    # Load balancer and proxy config that is checked in. The negotiated
+    # suite on the wire is still out of scope.
+    (r"ssl_ciphers\s+.*(?:3DES|RC4|DES)", "Weak-Cipher", QuantumStatus.WEAK, True, "cipher"),
+    (r"ssl_protocols\s+.*TLSv1(?:\.0|\.1)?\b", "TLS-1.0", QuantumStatus.VULNERABLE, False, "protocol"),
+    (r"ciphers\s+.*(?:3DES|RC4)|ssl-default-bind-ciphers", "Weak-Cipher", QuantumStatus.WEAK, True, "cipher"),
     # nginx / Apache
+
     (r"ssl_certificate\s+|SSLCertificateFile|ssl_certificate_key", "TLS-Cert-Config", QuantumStatus.UNKNOWN, False, "config"),
     (r"ssl_protocols\s+.*TLSv1\.[01]|SSLProtocol\s+.*TLSv1\.[01]", "TLS-Weak-Protocol", QuantumStatus.WEAK, True, "protocol"),
     (r"ssl_ciphers\s+.*(?:RC4|DES|3DES|NULL|EXPORT|MD5)", "TLS-Weak-Cipher", QuantumStatus.WEAK, True, "cipher"),
@@ -510,6 +516,10 @@ def scan_path(root: Path) -> Iterator[Finding]:
                 continue
             # Remove inline comments before matching (Python/JS style)
             code_part = _expand_constants(line, consts)
+            # Join adjacent string literals. "s"+"ha"+"1" is sha1. Base64 and
+            # character codes are still out of scope.
+            code_part = re.sub(r'["\']([^"\']*)["\']\s*\+\s*["\']([^"\']*)["\']', r'"\1\2"', code_part)
+            code_part = re.sub(r'["\']([^"\']*)["\']\s*\+\s*["\']([^"\']*)["\']', r'"\1\2"', code_part)
             for alias, real in aliases.items():
                 code_part = re.sub(rf"\b{alias}\.", real + ".", code_part)
             if "#" in code_part and not code_part.strip().startswith("-----"):
