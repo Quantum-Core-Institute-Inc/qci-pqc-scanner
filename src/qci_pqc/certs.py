@@ -135,6 +135,15 @@ def _from_cert(cert, rel: str) -> list[Finding]:
         issuer=issuer,
     )
     sig_fam = sig or sig_name
+    low = sig_fam.lower()
+    if "sha384" in low or "sha-384" in low:
+        sig_fam = "SHA-384"
+    elif "sha256" in low:
+        sig_fam = "SHA-256"
+    elif "sha1" in low or "sha-1" in low:
+        sig_fam = "SHA-1"
+    elif "sha512" in low:
+        sig_fam = "SHA-512"
     sig_status = QuantumStatus.PQC if "ML-DSA" in sig_fam or "MLDSA" in sig_fam else QuantumStatus.VULNERABLE
     signature = Finding(
         id=f"CERTSIG-{rel}",
