@@ -308,7 +308,13 @@ PATTERNS = [
     # === Certificates & TLS / SSH configs ===
     (r"-----BEGIN CERTIFICATE-----", "X509-Cert", QuantumStatus.UNKNOWN, False, "cert"),
     (r"-----BEGIN RSA PRIVATE KEY-----|-----BEGIN EC PRIVATE KEY-----", "Private-Key", QuantumStatus.VULNERABLE, False, "key"),
+    # Load balancer and proxy config that is checked in. The negotiated
+    # suite on the wire is still out of scope.
+    (r"ssl_ciphers\s+.*(?:3DES|RC4|DES)", "Weak-Cipher", QuantumStatus.WEAK, True, "cipher"),
+    (r"ssl_protocols\s+.*TLSv1(?:\.0|\.1)?\b", "TLS-1.0", QuantumStatus.VULNERABLE, False, "protocol"),
+    (r"ciphers\s+.*(?:3DES|RC4)|ssl-default-bind-ciphers", "Weak-Cipher", QuantumStatus.WEAK, True, "cipher"),
     # nginx / Apache
+
     (r"ssl_certificate\s+|SSLCertificateFile|ssl_certificate_key", "TLS-Cert-Config", QuantumStatus.UNKNOWN, False, "config"),
     (r"ssl_protocols\s+.*TLSv1\.[01]|SSLProtocol\s+.*TLSv1\.[01]", "TLS-Weak-Protocol", QuantumStatus.WEAK, True, "protocol"),
     (r"ssl_ciphers\s+.*(?:RC4|DES|3DES|NULL|EXPORT|MD5)", "TLS-Weak-Cipher", QuantumStatus.WEAK, True, "cipher"),
