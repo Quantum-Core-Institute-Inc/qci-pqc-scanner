@@ -498,15 +498,24 @@ def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
 
     if edges is None:
         edges = link(inv.findings, Path(inv.project or "app"), discover_boundaries=False)
-    graph_rows = "".join(
-        f"<tr><td>{html.escape(str(e['app']))}</td><td>{html.escape(str(e['library'] or '—'))}</td><td>{html.escape(str(e['finding']))}</td><td><code>{html.escape(str(e['path']))}</code></td></tr>"
-        for e in edges[:200]
-    ) or "<tr><td colspan=4>No edges</td></tr>"
+    graph_rows = []
+    for edge in edges[:200]:
+        attribution = edge.get("library_attribution")
+        version = "—"
+        if attribution:
+            version = attribution["version_status"]
+            if attribution["version"]:
+                version = f"{attribution['version']} ({version})"
+        cells = (edge["app"], edge["library"] or "—", version, edge["finding"])
+        columns = "".join(f"<td>{html.escape(str(value))}</td>" for value in cells)
+        path = html.escape(str(edge["path"]))
+        graph_rows.append(f"<tr>{columns}<td><code>{path}</code></td></tr>")
+    graph_body = "".join(graph_rows) or "<tr><td colspan=5>No edges</td></tr>"
     graph_html = f"""
   <h2>Dependency graph</h2>
   <p>Application labels use the nearest package or build manifest. Findings without a boundary use the scan root.</p>
-  <table><thead><tr><th>App</th><th>Library</th><th>Finding</th><th>Path</th></tr></thead>
-  <tbody>{graph_rows}</tbody></table>
+  <table><thead><tr><th>App</th><th>Library</th><th>Library version evidence</th><th>Finding</th><th>Path</th></tr></thead>
+  <tbody>{graph_body}</tbody></table>
 """
 
     return f"""<!DOCTYPE html>

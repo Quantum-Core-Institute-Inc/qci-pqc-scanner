@@ -90,7 +90,7 @@ The product is a crypto inventory. `cbom.json` is a CycloneDX file. It is not a 
 
 The dependency graph in `report.html` previews the rows in `graph.json`. Each finding is grouped under the nearest ancestor directory containing a supported package or build manifest. Nested applications use their scan-relative path as the label, so similarly named packages have distinct labels.
 
-`app_path` records the boundary directory (`.` for the scan root). `app_manifest` records the manifest used as evidence and is null when no supported manifest is found. Supported markers cover Node.js, Python, Go, Maven, Gradle, Rust, Ruby, and PHP. A lockfile by itself does not define an application boundary. Library names in the graph come from dependency inventory rows.
+`app_path` records the boundary directory (`.` for the scan root). `app_manifest` records the manifest used as evidence and is null when no supported manifest is found. Supported markers cover Node.js, Python, Go, Maven, Gradle, Rust, Ruby, and PHP. A lockfile by itself does not define an application boundary. For supported PyCA `cryptography` calls in Python, a graph row can link the finding to its application's dependency. `library_attribution` records the API, import and call lines, and the dependency manifest. Versions are marked `resolved` when a single version is recorded in the application's Poetry lockfile, `declared` when pinned in the manifest, or `unknown` when version evidence is absent or conflicting. These are source and build records. Running versions require deployment evidence. Standalone dependency inventory rows continue to list libraries separately.
 
 ## Fields from metadata
 
