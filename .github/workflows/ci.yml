@@ -72,8 +72,19 @@ jobs:
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Version consistency
         run: |
-          grep -q 'version = "2.4.0"' pyproject.toml
-          grep -q '__version__ = "2.4.0"' src/qci_pqc/__init__.py
-          echo "Version check: PASS"
+          python - <<'PYTHON'
+          import runpy
+          import tomllib
+
+          with open("pyproject.toml", "rb") as project_file:
+              package_version = tomllib.load(project_file)["project"]["version"]
+          runtime_version = runpy.run_path("src/qci_pqc/__init__.py")["__version__"]
+          if package_version != runtime_version:
+              raise SystemExit(f"Version mismatch: package={package_version}, runtime={runtime_version}")
+          print(f"Version check: PASS ({package_version})")
+          PYTHON
