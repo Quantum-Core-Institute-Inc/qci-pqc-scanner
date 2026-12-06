@@ -16,9 +16,13 @@ from .models import Finding, QuantumStatus
 from .certs import DER_CERT_SUFFIXES, inspect_k8s_tls, inspect_pem
 from .coverage import reset, saw_file, skip, used, summary, is_binary
 from .deps import scan_dependencies
+from .infrastructure_yaml import YamlTlsInventory
 from .artifacts import ARTIFACT_SUFFIXES, scan_artifacts, scan_images, is_elf
 from .crossmod import collect_constants
 from .resolve import resolve_configs, resolve_calls_and_maps
+
+# These keys carry certificate evidence only in serialized configuration.
+_TLS_CERT_FIELDS = r"""(?:tls_certificate_sds_secret_configs|tls\.crt)["']?\s*:"""
 
 # Patterns: (regex, family, quantum_status, classical_weak, role)
 PATTERNS = [
@@ -145,7 +149,8 @@ PATTERNS = [
     # === Envoy / PostgreSQL ===
     (r"tls_minimum_protocol_version:\s*TLSv1_0|ssl_min_protocol_version\s*=\s*\"TLSv1\"", "TLS-1.0", QuantumStatus.WEAK, True, "protocol"),
     (r"cipher_suites:.*AES|ssl_ciphers\s*=", "AES", QuantumStatus.SAFE_SYMMETRIC, False, "cipher"),
-    (r"tls_certificate_sds|ssl_cert_file|tls\.crt:\s", "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
+    (_TLS_CERT_FIELDS, "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
+    (r"ssl_cert_file", "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
 
     # === Terraform / CloudFormation ===
     (r"CustomerMasterKeySpec\s*=\s*\"RSA", "RSA", QuantumStatus.VULNERABLE, False, "key"),
@@ -447,6 +452,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
                 continue
     finding_id = 0
     terraform_files = {}
+    yaml_tls = YamlTlsInventory()
     for path in root.rglob("*"):
         if not path.is_file():
             continue
@@ -492,6 +498,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
         if path.suffix.lower() == ".tf" or path.name.lower().endswith(".tf.json"):
             terraform_files[path] = text
         lines = text.splitlines()
+        structured_tls_lines = yaml_tls.inspect(path, root, text)
         node_aes_lines = set()
         for extra in node_cipher.inspect_aes(path, root, text, lines):
             node_aes_lines.add(extra.evidence_line)
@@ -526,6 +533,8 @@ def scan_path(root: Path) -> Iterator[Finding]:
         in_pem = False
         for index, line in enumerate(lines):
             line_no = line_map[index] if line_map else index + 1
+            if line_no in structured_tls_lines:
+                continue
             stripped = line.strip()
             # The body of a PEM block is base64. Two letters of it can spell "DH"; they mean nothing.
             if stripped.startswith("-----BEGIN "):
@@ -584,6 +593,8 @@ def scan_path(root: Path) -> Iterator[Finding]:
 
             proposal_families = ipsec_families.get(line_no, ())
             for regex, family, status, weak, role in COMPILED:
+                if regex.pattern == _TLS_CERT_FIELDS and path.suffix.lower() not in {".yaml", ".yml", ".json"}:
+                    continue
                 if line_no in node_aes_lines and family == "AES" and regex.pattern.startswith(r"createCipheriv"):
                     continue
                 if family not in proposal_families and regex.search(code_part):
@@ -740,7 +751,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
 
     for extra in chain(
         terraform.inspect_kms(root, terraform_files), terraform.inspect_listeners(root, terraform_files),
-        resolve_configs(root), resolve_calls_and_maps(root),
+        yaml_tls.resolve(), resolve_configs(root), resolve_calls_and_maps(root),
     ):
         finding_id += 1
         extra.id = f"QCI-{finding_id:04d}"
