@@ -37,7 +37,7 @@ def scan(path: Path, out: str, save_baseline: Path, json_out: bool):
     inv = Inventory(project=path.name, findings=findings, scanners_used=["qci-pattern"])
     inv.readiness_score, inv.priority_findings, inv.readiness_breakdown = compute_readiness(findings)
     inv.scan_coverage = coverage_summary()
-    write_reports(inv, out_path)
+    write_reports(inv, out_path, scan_root=path)
     if save_baseline:
         write_baseline(findings, save_baseline)
     if json_out:

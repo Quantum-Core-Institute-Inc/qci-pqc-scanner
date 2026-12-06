@@ -386,7 +386,7 @@ def role_summary(inv) -> str:
     flag = " The two roles differ." if differ else ""
     return f"Key establishment: {status(kex)} ({names(kex)}). Signatures: {status(sig)} ({names(sig)}).{flag}"
 
-def to_html(inv: Inventory) -> str:
+def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
     """Self-contained HTML report."""
     findings_rows = ""
     for f in inv.findings:
@@ -496,14 +496,15 @@ def to_html(inv: Inventory) -> str:
   <p>No known dependency manifests matched (requirements.txt, package.json, go.mod, pom.xml, …).</p>
 """
 
-    edges = link(inv.findings, Path(inv.project or "app"))
+    if edges is None:
+        edges = link(inv.findings, Path(inv.project or "app"), discover_boundaries=False)
     graph_rows = "".join(
         f"<tr><td>{html.escape(str(e['app']))}</td><td>{html.escape(str(e['library'] or '—'))}</td><td>{html.escape(str(e['finding']))}</td><td><code>{html.escape(str(e['path']))}</code></td></tr>"
         for e in edges[:200]
     ) or "<tr><td colspan=4>No edges</td></tr>"
     graph_html = f"""
   <h2>Dependency graph</h2>
-  <p>Which app uses the crypto, and which library implements it. Not a full bill of materials.</p>
+  <p>Application labels use the nearest package or build manifest. Findings without a boundary use the scan root.</p>
   <table><thead><tr><th>App</th><th>Library</th><th>Finding</th><th>Path</th></tr></thead>
   <tbody>{graph_rows}</tbody></table>
 """
@@ -594,9 +595,13 @@ code {{ background: #f4f4f4; padding: 2px 4px; border-radius: 3px; }}
 </html>"""
 
 
-def write_reports(inv: Inventory, out_dir: Path):
+def write_reports(inv: Inventory, out_dir: Path, *, scan_root: Path | None = None):
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "cbom.json").write_text(json.dumps(to_cyclonedx(inv), indent=2))
     (out_dir / "results.sarif").write_text(json.dumps(to_sarif(inv), indent=2))
     (out_dir / "scan-coverage.json").write_text(json.dumps(getattr(inv, 'scan_coverage', {}), indent=2) + "\n")
-    (out_dir / "report.html").write_text(to_html(inv))
+    edges = None
+    if scan_root is not None:
+        edges = link(inv.findings, scan_root)
+        (out_dir / "graph.json").write_text(json.dumps(edges, indent=2) + "\n")
+    (out_dir / "report.html").write_text(to_html(inv, edges=edges))

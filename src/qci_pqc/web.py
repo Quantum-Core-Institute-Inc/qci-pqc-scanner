@@ -72,7 +72,7 @@ def run_scan(path: Path, adapter: str, out: Path) -> Inventory:
     inv.coverage = score_scanner(findings)
     inv.readiness_score, inv.priority_findings, inv.readiness_breakdown = compute_readiness(findings)
     out.mkdir(parents=True, exist_ok=True)
-    write_reports(inv, out)
+    write_reports(inv, out, scan_root=path)
     return inv
 
 
