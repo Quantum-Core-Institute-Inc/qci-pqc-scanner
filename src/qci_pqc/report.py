@@ -334,9 +334,9 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
             "properties": [
                 {"name": "qci:provenance", "value": origin},
                 {"name": "qci:agility", "value": "config" if origin == "config" else "code"},
-                {"name": "qci:owner", "value": getattr(f, "owner", "") or ""},
-                {"name": "qci:system", "value": getattr(f, "system", "") or ""},
-                {"name": "qci:dataLifetime", "value": getattr(f, "lifetime", "") or ""},
+                {"name": "qci:owner", "value": f.owner or ""},
+                {"name": "qci:system", "value": f.system or ""},
+                {"name": "qci:dataLifetime", "value": f.data_lifetime or ""},
                 *([{"name": "qci:riskCategory", "value": risk_category}] if risk_category else []),
                 {"name": "qci:quantum_status", "value": f.quantum_status.value},
                 {"name": "qci:risk_category", "value": getattr(f, "risk_category", "") or ""},
@@ -451,7 +451,7 @@ def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
             <td>{f.quantum_status.value}</td>
             <td>{html.escape(str(f.evidence_path))}:{f.evidence_line or '?'}</td>
             <td><code>{html.escape(str(f.evidence_snippet)[:120])}</code></td>
-            <td>{f.confidence:.1f}</td>\n            <td>{html.escape(str(getattr(f, 'owner', '') or ''))}</td>
+            <td>{f.confidence:.1f}</td>\n            <td>{html.escape(str(f.owner or ''))}</td>
         </tr>"""
 
     coverage_html = ""

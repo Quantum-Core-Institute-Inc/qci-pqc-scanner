@@ -65,6 +65,18 @@ class Finding:
     certificate: CertificateEvidence | None = None
     certificate_role: str = ""
     image_library: ImageLibraryEvidence | None = None
+    owner: str = ""
+    system: str = ""
+    data_lifetime: str = ""
+
+    @property
+    def lifetime(self) -> str:
+        """Compatibility alias used by callers before data_lifetime was a field."""
+        return self.data_lifetime
+
+    @lifetime.setter
+    def lifetime(self, value: str) -> None:
+        self.data_lifetime = value
 
 
 @dataclass
