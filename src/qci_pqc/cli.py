@@ -8,14 +8,14 @@ import click
 
 from . import __version__
 from .models import Inventory
-from .ownership import OWNERSHIP_FIELDS, assign_ownership, load_ownership
+from .ownership import assign_ownership, load_ownership
 from .report import write_reports
 from .adapters import get_adapter
 from .dedupe import deduplicate
 from .enrich import enrich_findings
 from .compliance import (
-    apply_ignore, diff_baseline, evidence_manifest, export_tickets,
-    load_baseline, load_ignore, save_baseline as write_baseline, ticket_readiness,
+    apply_ignore, diff_baseline, evidence_manifest, export_tickets, finding_remediation,
+    load_baseline, load_ignore, save_baseline as write_baseline,
 )
 from .calibrate import calibrate as run_calibrate
 from .scoring import compute_readiness, score_scanner
@@ -205,14 +205,7 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
             "id": f.id, "family": f.family, "status": f.quantum_status.value,
             "path": f.evidence_path, "line": f.evidence_line,
             "app_path": edge["app_path"],
-            "owner": f.owner or None,
-            "system": f.system or None,
-            "data_lifetime": f.data_lifetime or None,
-            "ownership_sources": {
-                field: f.ownership_sources.get(field)
-                for field in OWNERSHIP_FIELDS
-            },
-            **ticket_readiness(f),
+            **finding_remediation(f),
             "priority": getattr(f, "priority_score", 0),
             "recommendation": getattr(f, "recommendation", ""),
             "timeline": getattr(f, "timeline_flags", []),

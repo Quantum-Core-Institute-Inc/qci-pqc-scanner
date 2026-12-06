@@ -1,5 +1,7 @@
 from dataclasses import fields
+import html
 import json
+import re
 
 from click.testing import CliRunner
 import pytest
@@ -109,13 +111,15 @@ def test_scan_resolves_each_field_on_the_exact_application_boundary(tmp_path):
         (service / "pyproject.toml").write_text(f"[project]\nname = {service.name!r}\n")
         (service / "worker.py").write_text("import hashlib\n" + "hashlib." + "sha" + "1(b'x')\n")
     (project / "shared.py").write_text("import hashlib\n" + "hashlib." + "sha" + "1(b'y')\n")
+    (project / "strong.py").write_text("import hashlib\n" + "hashlib." + "sha" + "256(b'y')\n")
+    (project / "services/billing/requirements.txt").write_text("cryptography==48.0.0\n")
 
     metadata = tmp_path / "ownership.json"
     metadata.write_text(json.dumps({
         "defaults": {"system": "payments"},
         "applications": {
             "services/billing": {"owner": "billing-team", "data_lifetime": "7 years"},
-            "services/settlement~core": {"owner": "settlement-team", "system": "ledger", "data_lifetime": "30 days"},
+            "services/settlement~core": {"owner": "settlement <core>", "system": "ledger", "data_lifetime": "30 days"},
             "services/unassigned": {"data_lifetime": None},
         },
     }))
@@ -132,7 +136,7 @@ def test_scan_resolves_each_field_on_the_exact_application_boundary(tmp_path):
         "data_lifetime": "/applications/services~1billing/data_lifetime",
     }
     settlement = workers["services/settlement~core"]
-    assert (settlement["owner"], settlement["system"], settlement["data_lifetime"]) == ("settlement-team", "ledger", "30 days")
+    assert (settlement["owner"], settlement["system"], settlement["data_lifetime"]) == ("settlement <core>", "ledger", "30 days")
     assert settlement["ownership_sources"]["owner"] == "/applications/services~1settlement~0core/owner"
 
     shared = next(row for row in findings if row["path"] == "shared.py")
@@ -141,21 +145,52 @@ def test_scan_resolves_each_field_on_the_exact_application_boundary(tmp_path):
         assert (row["owner"], row["system"], row["data_lifetime"]) == (None, "payments", None)
         assert row["ownership_sources"] == {"owner": None, "system": "/defaults/system", "data_lifetime": None}
 
-    # The existing CBOM ownership properties read the same finding values.
-    cbom = json.loads((out / "cbom.json").read_text())
-    matches = [component for component in cbom["components"] if any(
-        occurrence["location"] == "services/billing/worker.py"
-        for occurrence in component.get("evidence", {}).get("occurrences", [])
-    )]
-    assert matches
-    assert all(
-        {"qci:owner": "billing-team", "qci:system": "payments", "qci:dataLifetime": "7 years"}.items()
-        <= {p["name"]: p["value"] for p in component["properties"]}.items()
-        for component in matches
-    )
+    bom = json.loads((out / "cbom.json").read_text())
+    all_properties = [
+        {prop["name"]: prop["value"] for prop in component.get("properties", [])}
+        for component in bom["components"]
+    ]
+    finding_ids = [f["id"] for f in findings]
+    assert len(set(finding_ids)) == len(finding_ids)
+    by_id = {props["qci:findingId"]: props for props in all_properties if "qci:findingId" in props}
+    assert set(by_id) == set(finding_ids)
+    report = (out / "report.html").read_text()
+    rows = re.findall(r'<tr[^>]*>(.*?)</tr>', report, re.DOTALL)
+    finding_rows = {
+        match[1]: row for row in rows if (match := re.match(r"\s*<td>([^<]+)</td>", row))
+    }
+    names = {"owner": "owner", "system": "system", "data_lifetime": "dataLifetime"}
+    for finding in findings:
+        properties = by_id[finding["id"]]
+        markup = finding_rows[html.escape(finding["id"])]
+        for field, name in names.items():
+            assert properties[f"qci:{name}"] == (finding[field] or "")
+            source = finding["ownership_sources"][field]
+            assert properties.get(f"qci:{name}Source") == source
+            value = html.escape(finding[field] or "—")
+            if source:
+                assert f'<td title="{html.escape(source)}">{value}</td>' in markup
+            else:
+                assert f"<td>{value}</td>" in markup
+
+        assert properties["qci:ticketStatus"] == finding["ticket_status"]
+        assert properties["qci:missingTicketFields"] == ",".join(finding["missing_ticket_fields"])
+        status = finding["ticket_status"].replace("_", " ").capitalize()
+        if finding["missing_ticket_fields"]:
+            status += " · Missing " + ", ".join(field.replace("_", " ") for field in finding["missing_ticket_fields"])
+        assert f"<td>{status}</td>" in markup
+
+    assert any(f["ticket_status"] == "not_applicable" for f in findings if f["path"] == "strong.py")
+    assert any(f["ticket_status"] == "ready" for f in findings if f["path"].endswith("/requirements.txt"))
 
     tickets = json.loads((out / "tickets.json").read_text())
-    assert {ticket["owner"] for ticket in tickets} == {"billing-team", "settlement-team"}
+    assert {ticket["owner"] for ticket in tickets} == {"billing-team", "settlement <core>"}
+    ready = {
+        (f"{f['path']}:{f['line']}", f["owner"], f["system"], f["data_lifetime"])
+        for f in findings if f["ticket_status"] == "ready"
+    }
+    assert {(t["location"], t["owner"], t["system"], t["data_lifetime"]) for t in tickets} == ready
+    assert len(tickets) == len(ready)
     for row in (billing, settlement):
         assert row["ticket_status"] == "ready"
         assert row["missing_ticket_fields"] == []

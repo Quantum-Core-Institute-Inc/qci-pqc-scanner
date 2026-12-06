@@ -9,9 +9,11 @@ from pathlib import Path
 from . import __version__
 import re
 from .cbom_graph import add_components_and_links, stable_ref
+from .compliance import finding_remediation
 from .graph import link
 from .image_dpkg import DPKG_STATUS
-from .models import Inventory, QuantumStatus
+from .models import Finding, Inventory, QuantumStatus
+from .ownership import OWNERSHIP_FIELDS
 
 
 def _link_certificates(components: list[dict], findings, reserve) -> list[dict]:
@@ -93,6 +95,23 @@ def _link_certificates(components: list[dict], findings, reserve) -> list[dict]:
                 cert["properties"].append({"name": "qci:issuerKeyFamily", "value": issuer_key.family})
         cert["components"] = children
     return [component for component in components if component["bom-ref"] not in nested_refs]
+
+
+_OWNERSHIP_PROPERTIES = {"owner": "owner", "system": "system", "data_lifetime": "dataLifetime"}
+
+
+def _remediation_properties(finding: Finding) -> list[dict]:
+    remediation = finding_remediation(finding)
+    properties = [
+        {"name": "qci:findingId", "value": finding.id},
+        {"name": "qci:ticketStatus", "value": remediation["ticket_status"]},
+        {"name": "qci:missingTicketFields", "value": ",".join(remediation["missing_ticket_fields"])},
+    ]
+    for field, name in _OWNERSHIP_PROPERTIES.items():
+        properties.append({"name": f"qci:{name}", "value": remediation[field] or ""})
+        if source := remediation["ownership_sources"][field]:
+            properties.append({"name": f"qci:{name}Source", "value": source})
+    return properties
 
 
 def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
@@ -296,15 +315,16 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
                 "bom-ref": f.id,
                 "name": f.family,
                 "evidence": {"occurrences": [{"location": f.evidence_path, "line": f.evidence_line}]},
+                "properties": _remediation_properties(finding),
             }
             if f.parameter_set:
                 lib["version"] = f.parameter_set
             if image := f.image_library:
-                lib["properties"] = [
+                lib["properties"].extend([
                     {"name": "qci:imageArchive", "value": image.archive},
                     {"name": "qci:libraryAbi", "value": image.abi},
                     {"name": "qci:versionStatus", "value": "observed" if image.version else "unknown"},
-                ]
+                ])
                 if image.version:
                     lib["version"] = image.version
                     lib["properties"].extend([
@@ -334,9 +354,7 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
             "properties": [
                 {"name": "qci:provenance", "value": origin},
                 {"name": "qci:agility", "value": "config" if origin == "config" else "code"},
-                {"name": "qci:owner", "value": f.owner or ""},
-                {"name": "qci:system", "value": f.system or ""},
-                {"name": "qci:dataLifetime", "value": f.data_lifetime or ""},
+                *_remediation_properties(finding),
                 *([{"name": "qci:riskCategory", "value": risk_category}] if risk_category else []),
                 {"name": "qci:quantum_status", "value": f.quantum_status.value},
                 {"name": "qci:risk_category", "value": getattr(f, "risk_category", "") or ""},
@@ -434,6 +452,21 @@ def role_summary(inv) -> str:
     flag = " The two roles differ." if differ else ""
     return f"Key establishment: {status(kex)} ({names(kex)}). Signatures: {status(sig)} ({names(sig)}).{flag}"
 
+def _ownership_cells(remediation: dict) -> str:
+    cells = []
+    for field in OWNERSHIP_FIELDS:
+        value = html.escape(remediation[field] or "—")
+        source = remediation["ownership_sources"][field]
+        title = f' title="{html.escape(source)}"' if source else ""
+        cells.append(f"<td{title}>{value}</td>")
+    status = remediation["ticket_status"].replace("_", " ").capitalize()
+    if missing := remediation["missing_ticket_fields"]:
+        labels = ", ".join(field.replace("_", " ") for field in missing)
+        status += f" · Missing {labels}"
+    cells.append(f"<td>{html.escape(status)}</td>")
+    return "".join(cells)
+
+
 def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
     """Self-contained HTML report."""
     findings_rows = ""
@@ -451,7 +484,8 @@ def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
             <td>{f.quantum_status.value}</td>
             <td>{html.escape(str(f.evidence_path))}:{f.evidence_line or '?'}</td>
             <td><code>{html.escape(str(f.evidence_snippet)[:120])}</code></td>
-            <td>{f.confidence:.1f}</td>\n            <td>{html.escape(str(f.owner or ''))}</td>
+            <td>{f.confidence:.1f}</td>
+            {_ownership_cells(finding_remediation(f))}
         </tr>"""
 
     coverage_html = ""
@@ -639,8 +673,8 @@ code {{ background: #f4f4f4; padding: 2px 4px; border-radius: 3px; }}
   {graph_html}
   <h2>All Findings ({len(inv.findings)})</h2>
   <table>
-    <thead><tr><th>ID</th><th>Family</th><th>Status</th><th>Location</th><th>Snippet</th><th>Conf.</th></tr></thead>
-    <tbody>{findings_rows or '<tr><td colspan="6">No findings</td></tr>'}</tbody>
+    <thead><tr><th>ID</th><th>Family</th><th>Status</th><th>Location</th><th>Snippet</th><th>Conf.</th><th>Owner</th><th>System</th><th>Data lifetime</th><th>Ticket readiness</th></tr></thead>
+    <tbody>{findings_rows or '<tr><td colspan="10">No findings</td></tr>'}</tbody>
   </table>
 
   <div class="footer">

@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .models import Finding, QuantumStatus
-from .ownership import OWNERSHIP_FIELDS
+from .ownership import ownership_values
 
 
 def load_ignore(path: Path | None) -> set[str]:
@@ -104,14 +104,23 @@ def ticket_readiness(finding: Finding) -> dict:
     """Return the remediation ticket status and any missing ownership fields."""
     if finding.quantum_status not in (QuantumStatus.VULNERABLE, QuantumStatus.WEAK):
         return {"ticket_status": "not_applicable", "missing_ticket_fields": []}
-    missing = []
-    for field in OWNERSHIP_FIELDS:
-        value = getattr(finding, field)
-        if not isinstance(value, str) or not value.strip():
-            missing.append(field)
+    missing = [field for field, value in ownership_values(finding).items() if value is None]
     return {
         "ticket_status": "pending" if missing else "ready",
         "missing_ticket_fields": missing,
+    }
+
+
+def finding_remediation(finding: Finding) -> dict:
+    """Share ownership, provenance, and ticket readiness across finding reports."""
+    values = ownership_values(finding)
+    return {
+        **values,
+        "ownership_sources": {
+            field: finding.ownership_sources.get(field) if value is not None else None
+            for field, value in values.items()
+        },
+        **ticket_readiness(finding),
     }
 
 
@@ -127,9 +136,7 @@ def export_tickets(findings: list[Finding], path: Path):
             "priority": "High" if f.quantum_status.value == "vulnerable" else "Medium",
             "labels": ["pqc", f.quantum_status.value, f.family.lower()],
             "location": f"{f.evidence_path}:{f.evidence_line}",
-            "owner": f.owner,
-            "system": f.system,
-            "data_lifetime": f.data_lifetime,
+            **ownership_values(f),
         })
     path.write_text(json.dumps(tickets, indent=2))
     return len(tickets)
