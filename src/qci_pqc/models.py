@@ -35,6 +35,21 @@ class ImageLibraryEvidence:
     ownership_source: str | None = None
 
 
+@dataclass(frozen=True)
+class TlsPolicyEvidence:
+    resource: str
+    field: str
+    listener_protocol: str
+    resolution: str
+    policy: str | None = None
+    reference: str | None = None
+    value_path: str | None = None
+    value_line: int | None = None
+    minimum_tls_version: str | None = None
+    protocol_source: str | None = None
+    reason: str | None = None
+
+
 @dataclass
 class Finding:
     id: str
@@ -65,6 +80,7 @@ class Finding:
     certificate: CertificateEvidence | None = None
     certificate_role: str = ""
     image_library: ImageLibraryEvidence | None = None
+    tls_policy: TlsPolicyEvidence | None = None
     owner: str = ""
     system: str = ""
     data_lifetime: str = ""

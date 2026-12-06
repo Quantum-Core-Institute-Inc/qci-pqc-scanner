@@ -67,6 +67,8 @@ def _normalize_path(path: str) -> str:
 def _key(f: Finding, window: int) -> tuple:
     if f.certificate is not None:
         return ("certificate", _normalize_path(f.evidence_path), f.certificate.fingerprint, f.certificate_role)
+    if f.tls_policy is not None:
+        return ("tls-policy", _normalize_path(f.evidence_path), f.evidence_line, f.tls_policy.resource, f.tls_policy.field)
     if f.source_scanner in {"qci-ipsec", "qci-ssh-config", "qci-kms-config", "qci-node-cipher"}:
         # Separate configuration entries can name the same algorithm with different parameters.
         return (_normalize_family(f.family), _normalize_path(f.evidence_path), f.evidence_line, f.parameter_set)

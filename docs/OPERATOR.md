@@ -136,3 +136,9 @@ A weak or vulnerable finding becomes eligible for export to `tickets.json` when 
 
 
 The HTML findings table shows owner, system, lifetime, and ticket readiness. Its ownership fields show the metadata source on hover. The CycloneDX CBOM adds `qci:ticketStatus` and a comma-separated `qci:missingTicketFields` to finding components, including library findings. `qci:findingId` matches the finding ID in `findings.json` and the HTML report. The `qci:ownerSource`, `qci:systemSource`, and `qci:dataLifetimeSource` properties point to populated values in the metadata file.
+
+## Terraform listener TLS policies
+
+The scanner inventories TLS policies on AWS `aws_lb_listener` and `aws_alb_listener` resources when the checked-in listener protocol resolves to HTTPS or TLS. The finding records the resource, `ssl_policy` field, value source and resolution state. Literal values are `declared`. A policy reached through an unambiguous `local` chain in the same module is `resolved`. Omitted and unresolved values are `unknown`.
+
+The scanner records a minimum TLS version only for policy names in its verified AWS mapping. The finding cites the AWS policy table for that protocol. A mapped minimum describes a property of the named policy, and the scanner flags TLS 1.0 as weak. The report does not infer protocol floors from unfamiliar names, substitute provider defaults, read external inputs, or verify a running listener. Terraform JSON and override files are outside this parser's scope and prevent the module's policy values from being resolved.
