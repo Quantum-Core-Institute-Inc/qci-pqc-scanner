@@ -6,15 +6,8 @@ from pathlib import Path
 
 from . import minified
 from .models import Finding, QuantumStatus
+from .source_text import blank_non_code
 
-# Keep offsets and line numbers when blanking comments and string literals.
-_NON_CODE = re.compile(
-    r"""(?P<comment>//[^\n]*|/\*.*?(?:\*/|\Z))"""
-    r"""|@(?:"(?:[^"]|"")*")|"{3}.*?"{3}"""
-    r"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`""",
-    re.S,
-)
-_BLANK = re.compile(r"[^\n]")
 _NODE_MD5 = re.compile(r"""(?<![\w$.])crypto\s*\.\s*createHash\s*\(\s*(['"])md5\1""", re.I)
 _CRYPTO_NAMESPACE = r"System\s*\.\s*Security\s*\.\s*Cryptography"
 _DOTNET_USING = re.compile(rf"\busing\s+{_CRYPTO_NAMESPACE}\s*;")
@@ -35,19 +28,12 @@ _OPENSSL_ED25519 = re.compile(
 _C_SUFFIXES = {".c", ".h", ".cc", ".cpp", ".cxx", ".hpp"}
 
 
-def _blank_non_code(text: str, *, comments_only: bool = False) -> str:
-    return _NON_CODE.sub(
-        lambda match: match[0] if comments_only and not match["comment"] else _BLANK.sub(" ", match[0]),
-        text,
-    )
-
-
 def _node_hits(text: str) -> Iterator[int]:
     if "createHash" not in text:
         return
-    lines, source_lines = minified.expand(_blank_non_code(text, comments_only=True))
+    lines, source_lines = minified.expand(blank_non_code(text, comments_only=True))
     for line, source_line in zip(lines, source_lines):
-        code = _blank_non_code(line)
+        code = blank_non_code(line)
         if any(code[match.start()] != " " for match in _NODE_MD5.finditer(line)):
             yield source_line
 
@@ -73,7 +59,7 @@ def inspect_calls(path: Path, root: Path, text: str, lines: list[str]) -> Iterat
         for line_no in _node_hits(text):
             yield finding(line_no, "MD5", "MD5", "hash", QuantumStatus.WEAK)
     elif suffix == ".cs":
-        code = _blank_non_code(text)
+        code = blank_non_code(text)
         imported = _DOTNET_USING.search(code)
         shadowed = {match[1] or match[2] for match in _DOTNET_SHADOW.finditer(code)}
         for match in _DOTNET_CALL.finditer(code):
@@ -88,8 +74,8 @@ def inspect_calls(path: Path, root: Path, text: str, lines: list[str]) -> Iterat
             else:
                 yield finding(line_no, "HMAC", "SHA-256", "mac", QuantumStatus.SAFE_SYMMETRIC)
     elif suffix in _C_SUFFIXES and "EVP_PKEY_Q_keygen" in text:
-        code = _blank_non_code(text)
-        source = _blank_non_code(text, comments_only=True)
+        code = blank_non_code(text)
+        source = blank_non_code(text, comments_only=True)
         for match in _OPENSSL_ED25519.finditer(source):
             if code[match.start()] != " ":
                 line_no = source.count("\n", 0, match.start()) + 1

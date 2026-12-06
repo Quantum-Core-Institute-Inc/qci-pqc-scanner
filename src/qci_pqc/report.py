@@ -117,6 +117,7 @@ def to_cyclonedx(inv: Inventory) -> dict:
             "qci-artifact": "artifact",
             "qci-deps": "dependency",
             "qci-crossmod": "source",
+            "qci-ssh-config": "config",
         }.get(f.source_scanner, "config" if (f.evidence_path or "").endswith((".conf", ".cnf", ".yml", ".yaml", ".properties", ".json")) else "source")
         crypto = {
             "assetType": asset_type,
