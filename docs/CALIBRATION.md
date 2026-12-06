@@ -26,7 +26,7 @@ These numbers apply to this corpus only. They do not transfer automatically to a
 
 ## QCI CBOM Benchmark
 
-The v2.5.0 baseline uses the main commit through PR #316, measured on Benchmark 2.6.8 before the version bump. See the [README results table](../README.md#on-the-qci-cbom-benchmark) and [release notes](../RELEASE-2.5.0.md).
+The v2.5.0 baseline uses the main commit through PR #316, measured on Benchmark 2.6.8 before the version bump. See the [README results table](../README.md#on-the-qci-cbom-benchmark) and [release notes](releases/v2.5.0.md).
 
 ### Historical run on Benchmark 2.6.6
 

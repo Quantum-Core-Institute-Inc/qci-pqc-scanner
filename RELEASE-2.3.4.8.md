@@ -1,8 +1,3 @@
-# QCI Crypto Inventory 2.3.4.8
+# Release notes for v2.3.4.8
 
-Ships what main already has and the 2.3.4.7 release does not.
-
-- SHA3 is reported by size.
-- TEA is the delta constant.
-- LMS and XMSS public keys are recognized by SPKI OID.
-- How a finding is made is in docs/HOW-A-FINDING.md.
+The [full release notes for v2.3.4.8](docs/releases/v2.3.4.8.md) are now in the release archive. See the [changelog](CHANGELOG.md) for other versions.

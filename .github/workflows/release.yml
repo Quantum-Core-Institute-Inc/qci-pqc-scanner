@@ -30,6 +30,15 @@ jobs:
           sha256sum * > SHA256SUMS
           cd ..
 
+      - name: Resolve release notes
+        id: notes
+        run: |
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          if [[ ! -f "$notes" ]]; then
+            notes="CHANGELOG.md"
+          fi
+          printf 'path=%s\n' "$notes" >> "$GITHUB_OUTPUT"
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
@@ -38,6 +47,8 @@ jobs:
             docs/LIMITATIONS.md
           body: |
             ## QCI PQC Readiness Scanner ${{ github.ref_name }}
+
+            [Release notes](${{ github.server_url }}/${{ github.repository }}/blob/${{ github.sha }}/${{ steps.notes.outputs.path }})
 
             **Read the limitations before relying on results:**
             See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) in this release.
