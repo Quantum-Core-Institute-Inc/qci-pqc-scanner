@@ -110,3 +110,21 @@ This covers flattened filesystem archives subject to the existing 50 MB extracti
 | `qci:agility` | `config` if the finding came from config, otherwise `code` |
 
 A purl is recorded on a dependency when a version was found. A KMS or HSM label in a file is recorded. The scanner does not call the KMS or the HSM.
+
+The existing flat file remains supported, including legacy lifetime strings such as `10y`. The structured form adds application entries keyed by normalized directories relative to the scan root:
+
+```json
+{
+  "defaults": {
+    "system": "payments",
+    "data_lifetime": "7 years"
+  },
+  "applications": {
+    "services/billing": {
+      "owner": "billing-team"
+    }
+  }
+}
+```
+
+Use a positive whole number followed by `hour`, `day`, `week`, `month`, or `year` (singular or plural) for structured lifetimes. Omit unavailable values or set them to `null`. A scan validates application paths and values, then applies the scan-wide defaults. Per-application assignment is a separate change.

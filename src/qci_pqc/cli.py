@@ -8,6 +8,7 @@ import click
 
 from . import __version__
 from .models import Inventory
+from .ownership import load_ownership
 from .report import write_reports
 from .adapters import get_adapter
 from .dedupe import deduplicate
@@ -54,7 +55,8 @@ def serve(host: str, port: int, out: str):
 @click.option("--save-baseline", type=click.Path(path_type=Path), help="Write current findings as baseline")
 @click.option("--tickets", is_flag=True, help="Export ticket JSON for GRC/ticketing")
 @click.option("--supplier-cbom", type=click.Path(path_type=Path), help="Supplier CycloneDX CBOM to reconcile")
-@click.option("--metadata", type=click.Path(path_type=Path), help="Optional metadata JSON (owner, system, data_lifetime)")
+@click.option("--metadata", type=click.Path(exists=True, dir_okay=False, path_type=Path),
+              help="Ownership metadata JSON (owner, system, data_lifetime)")
 @click.option("--calibrate", is_flag=True, help="Print precision/recall metrics and exit (no full report)")
 @click.option("--verbose", "-v", is_flag=True, help="Print each finding and extra details")
 @click.option("--json", "json_out", is_flag=True, help="Print summary as JSON to stdout")
@@ -69,6 +71,18 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
     """Scan a directory for cryptographic usage and produce readiness reports."""
     def status(message):
         click.echo(message, err=json_out)
+
+    ownership = None
+    if metadata is not None:
+        try:
+            ownership = load_ownership(metadata, path)
+        except (OSError, ValueError) as exc:
+            raise click.BadParameter(str(exc), param_hint="--metadata") from exc
+        if ownership.applications:
+            click.echo(
+                "Application ownership entries were validated. This scan applies scan-wide defaults only.",
+                err=True,
+            )
 
     adapters = [a.strip() for a in adapter.split(",") if a.strip()]
     status(f"Scanning {path} with adapter(s): {', '.join(adapters)} ...")
@@ -159,15 +173,15 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
         write_baseline(all_findings, save_baseline)
         status(f"Baseline saved to {save_baseline}")
 
-    # Optional metadata tagging
-    if metadata and metadata.exists():
-        meta = json.loads(metadata.read_text())
+    if ownership is not None:
+        defaults = ownership.defaults
         for f in all_findings:
-            f.notes = (f.notes + " | " if f.notes else "") + f"owner={meta.get('owner','')} system={meta.get('system','')} lifetime={meta.get('data_lifetime','')}"
-            f.lifetime = meta.get("data_lifetime", "")
-            f.owner = meta.get("owner", "")
-            f.system = meta.get("system", "")
-            f.system = meta.get("system", "")
+            f.owner = defaults.owner
+            f.system = defaults.system
+            f.data_lifetime = defaults.data_lifetime
+            f.notes = (f.notes + " | " if f.notes else "") + (
+                f"owner={f.owner} system={f.system} lifetime={f.data_lifetime}"
+            )
 
     inv = Inventory(
         project=path.name,
