@@ -24,7 +24,11 @@ qci-pqc scan tests/corpus --calibrate --json
 These numbers apply to this corpus only. They do not transfer automatically to arbitrary codebases. See [LIMITATIONS.md](LIMITATIONS.md).
 
 
-## External corpus (QCI CBOM Benchmark)
+## QCI CBOM Benchmark
+
+The v2.5.0 baseline uses the main commit through PR #316, measured on Benchmark 2.6.8 before the version bump. See the [README results table](../README.md#on-the-qci-cbom-benchmark) and [release notes](../RELEASE-2.5.0.md).
+
+### Historical run on Benchmark 2.6.6
 
 Version 2.3.4.5, measured on [QCI CBOM Benchmark](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark) 2.6.6: 410 findings across seven languages, certificates, keys, configs and compiled code.
 
@@ -39,7 +43,7 @@ Version 2.3.4.5, measured on [QCI CBOM Benchmark](https://github.com/Quantum-Cor
 | Holdout recall, matched cells | 78.0% | |
 | Overfit gap | -1.6 (95% interval -6.5 to +3.2) | |
 
-These are the figures for the last version the benchmark has measured. Later versions are measured when the benchmark cuts a release against them; until then they have no external number.
+The scope and holdout figures in this table apply to this historical run.
 
 The corpus is larger and harder than the v12 corpus the older figures below were taken on, so the two sets of numbers are not comparable. Recall went down between them because the denominator grew, not because the scanner found less.
 
