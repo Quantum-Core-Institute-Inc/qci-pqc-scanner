@@ -10,7 +10,7 @@ import re
 
 from .models import Finding
 
-_FIELDS = ("owner", "system", "data_lifetime")
+OWNERSHIP_FIELDS = ("owner", "system", "data_lifetime")
 _SECTIONS = {"defaults", "applications"}
 _DURATION = re.compile(r"[1-9][0-9]* (?:hour|day|week|month|year)s?")
 
@@ -41,10 +41,10 @@ def _unique_object(items: list[tuple[str, object]]) -> dict:
 def _ownership(raw: object, location: str, *, legacy: bool = False) -> Ownership:
     if not isinstance(raw, dict):
         raise ValueError(f"{location} must be a JSON object")
-    if not legacy and (unknown := raw.keys() - set(_FIELDS)):
+    if not legacy and (unknown := raw.keys() - set(OWNERSHIP_FIELDS)):
         raise ValueError(f"{location} has unknown fields: {', '.join(sorted(unknown))}")
     values = {}
-    for field in _FIELDS:
+    for field in OWNERSHIP_FIELDS:
         value = raw.get(field)
         if value is None or (legacy and value == ""):
             continue
@@ -109,7 +109,7 @@ def assign_ownership(findings: list[Finding], edges: list[dict], config: Ownersh
         # JSON Pointer uses escaped tokens, so a directory containing "/" or "~"
         # remains one application key.
         app_token = app_path.replace("~", "~0").replace("/", "~1")
-        for name in _FIELDS:
+        for name in OWNERSHIP_FIELDS:
             if app is not None and (value := getattr(app, name)):
                 values[name] = (value, f"/applications/{app_token}/{name}")
             elif value := getattr(config.defaults, name):
@@ -118,7 +118,7 @@ def assign_ownership(findings: list[Finding], edges: list[dict], config: Ownersh
 
     for finding, edge in zip(findings, edges, strict=True):
         values = for_application(edge["app_path"])
-        for name in _FIELDS:
+        for name in OWNERSHIP_FIELDS:
             value, source = values.get(name, ("", ""))
             setattr(finding, name, value)
             if source:

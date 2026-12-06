@@ -205,7 +205,7 @@ pql-cli trend --score 70 --ticket-ready 61
 | `--no-dedupe` | Disable deduplication |
 | `--ignore` | Ignore file |
 | `--baseline` / `--save-baseline` | Diff against / write baseline |
-| `--tickets` | Export `tickets.json` |
+| `--tickets` | Export ready remediation tickets to `tickets.json` |
 | `--metadata` | JSON with owner, system, data_lifetime |
 | `--calibrate` | Print precision/recall and exit |
 | `--verbose`, `-v` | Print each finding |
