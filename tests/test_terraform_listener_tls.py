@@ -104,3 +104,29 @@ def test_terraform_override_prevents_a_policy_claim(tmp_path):
     assert policy.listener_protocol == "TLS"
     assert policy.resolution == "unknown" and policy.minimum_tls_version is None
     assert "unsupported" in policy.reason
+
+
+def test_expanded_aws_policy_floors_for_both_listener_protocols(tmp_path):
+    examples = {
+        "tls10": ("ELBSecurityPolicy-TLS13-1-0-PQ-2025-09", "TLSv1.0", True),
+        "tls11": ("ELBSecurityPolicy-TLS-1-1-2017-01", "TLSv1.1", True),
+        "tls12": ("ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09", "TLSv1.2", False),
+        "tls13": ("ELBSecurityPolicy-TLS13-1-3-2021-06", "TLSv1.3", False),
+        "unmapped": ("ELBSecurityPolicy-TLS13-1-3-PQ-example", None, False),
+    }
+    protocols = {"HTTPS": "application", "TLS": "network"}
+    (tmp_path / "listeners.tf").write_text("".join(
+        listener(f"{protocol}_{name}", json.dumps(policy), protocol=protocol)
+        for protocol in protocols for name, (policy, _, _) in examples.items()
+    ))
+    findings = {f.tls_policy.resource: f for f in scan_path(tmp_path) if f.tls_policy}
+    assert len(findings) == len(examples) * len(protocols)
+    for protocol, service in protocols.items():
+        for name, (policy, floor, weak) in examples.items():
+            finding = findings[f"aws_lb_listener.{protocol}_{name}"]
+            evidence = finding.tls_policy
+            assert (evidence.policy, evidence.minimum_tls_version, finding.classical_weak) == (policy, floor, weak)
+            if floor:
+                assert evidence.protocol_source.endswith(f"/{service}/describe-ssl-policies.html")
+            else:
+                assert evidence.protocol_source is None

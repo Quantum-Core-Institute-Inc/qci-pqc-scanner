@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qci-pqc-scan"
-version = "2.8.0"
+version = "3.0.0"
 description = "QCI crypto inventory of source, config, and artifacts. Exports a CycloneDX CBOM."
 readme = "README.md"
 license = {text = "MIT"}

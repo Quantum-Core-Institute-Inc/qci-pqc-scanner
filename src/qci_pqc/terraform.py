@@ -23,9 +23,25 @@ _KMS_BLOCKS = {("provider", '"aws"'), ("resource", '"aws_kms_key"')}
 _LISTENER_BLOCKS = {("locals",), ("resource", '"aws_lb_listener"'), ("resource", '"aws_alb_listener"')}
 _LISTENER_TYPES = re.compile(r"\baws_(?:al)?lb_listener\b")
 _REFERENCE = re.compile(r"\$\{((?:local|var)\.[A-Za-z_][\w-]*)\}")
+# Exact policy names with identical protocol support in the ALB and NLB tables.
 _POLICY_MINIMUM = {
     "ELBSecurityPolicy-2016-08": "TLSv1.0",
+    "ELBSecurityPolicy-TLS-1-1-2017-01": "TLSv1.1",
+    "ELBSecurityPolicy-TLS-1-2-2017-01": "TLSv1.2",
+    "ELBSecurityPolicy-TLS-1-2-Ext-2018-06": "TLSv1.2",
+    "ELBSecurityPolicy-TLS13-1-0-2021-06": "TLSv1.0",
+    "ELBSecurityPolicy-TLS13-1-0-PQ-2025-09": "TLSv1.0",
+    "ELBSecurityPolicy-TLS13-1-1-2021-06": "TLSv1.1",
     "ELBSecurityPolicy-TLS13-1-2-2021-06": "TLSv1.2",
+    "ELBSecurityPolicy-TLS13-1-2-PQ-2025-09": "TLSv1.2",
+    "ELBSecurityPolicy-TLS13-1-2-Ext1-2021-06": "TLSv1.2",
+    "ELBSecurityPolicy-TLS13-1-2-Ext1-PQ-2025-09": "TLSv1.2",
+    "ELBSecurityPolicy-TLS13-1-2-Ext2-2021-06": "TLSv1.2",
+    "ELBSecurityPolicy-TLS13-1-2-Ext2-PQ-2025-09": "TLSv1.2",
+    "ELBSecurityPolicy-TLS13-1-2-Res-2021-06": "TLSv1.2",
+    "ELBSecurityPolicy-TLS13-1-2-Res-PQ-2025-09": "TLSv1.2",
+    "ELBSecurityPolicy-TLS13-1-3-2021-06": "TLSv1.3",
+    "ELBSecurityPolicy-TLS13-1-3-PQ-2025-09": "TLSv1.3",
 }
 _AWS_PROTOCOL_TABLES = {
     "HTTPS": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html",
@@ -189,7 +205,7 @@ def _listener_finding(
         reason = None
 
     floor = _POLICY_MINIMUM.get(policy)
-    weak = floor == "TLSv1.0"
+    weak = floor in {"TLSv1.0", "TLSv1.1"}
     evidence = TlsPolicyEvidence(
         resource=resource, field=field, listener_protocol=protocol,
         resolution=("resolved" if origin else "declared") if policy else "unknown",
