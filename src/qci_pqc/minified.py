@@ -46,12 +46,14 @@ def _statements(text: str) -> list[tuple[str, int, int]]:
     braces: list[bool] = []            # one entry per open brace: True when it opened a block
     for m in _TOKEN_RE.finditer(text):
         tok = m.group(0)
+        if m.group(3):
+            line += tok.count("\n")
+            if cur:
+                cur.append(" ")
+            continue
         if not cur:
             start_line, start_depth = line, depth
         line += tok.count("\n")
-        if m.group(3):
-            cur.append(" ")
-            continue
         if m.group(1) or m.group(2):
             cur.append(tok)
             prev = tok
