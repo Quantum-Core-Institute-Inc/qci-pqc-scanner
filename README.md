@@ -7,7 +7,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CycloneDX 1.6](https://img.shields.io/badge/CycloneDX-1.6-green.svg)](https://cyclonedx.org/)
 
-**Version:** 2.3.6
+**Version:** 2.4.0
+
+**2.4.0** adds a second corpus. Twenty files, labeled by hand, not the testbench. 17 of 17, zero false positives. Release notes: [RELEASE-2.4.0.md](RELEASE-2.4.0.md).
 
 **2.3.6** is the first release above 99% precision. 99.7% on Benchmark 2.6.8, one false positive that does not reproduce. Release notes: [RELEASE-2.3.6.md](RELEASE-2.3.6.md).
 
@@ -375,6 +377,7 @@ This project is an independent implementation.
 
 | Version | Summary |
 |---|---|
+| 2.4.0 | Independent corpus. Second release above 99%. |
 | 2.3.6 | Precision 99.7%. Log lines are not uses. |
 | 2.3.5 | Version bump. |
 | 2.3.4.8 | SHA3 by size, TEA, LMS/XMSS keys. |
