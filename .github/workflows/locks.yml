@@ -11,6 +11,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -e .
+      - run: pip install -e ".[dev]"
       - name: Closed families stay closed
         run: python -m pytest tests/test_locks.py -q
