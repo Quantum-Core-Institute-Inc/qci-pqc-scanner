@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 from typing import Iterator
 
+from . import ipsec
 from . import params
 from . import tls
 from . import minified
@@ -483,6 +484,13 @@ def scan_path(root: Path) -> Iterator[Finding]:
             continue
 
         lines = text.splitlines()
+        ipsec_families: dict[int, set[str]] = {}
+        for extra in ipsec.inspect_proposals(path, root, lines):
+            used("ipsec")
+            ipsec_families.setdefault(extra.evidence_line or 0, set()).add(extra.family)
+            finding_id += 1
+            extra.id = f"QCI-{finding_id:04d}"
+            yield extra
         # A minified bundle is one long line with the crypto names shortened: split it into
         # statements and put the names back. line_map keeps each statement's line in the file.
         line_map = None
@@ -549,8 +557,9 @@ def scan_path(root: Path) -> Iterator[Finding]:
                     parameter_set=hit.param,
                 )
 
+            proposal_families = ipsec_families.get(line_no, ())
             for regex, family, status, weak, role in COMPILED:
-                if regex.search(code_part):
+                if family not in proposal_families and regex.search(code_part):
 
                     # One rule: a name inside a string does not count unless that
                     # string is a crypto API argument, or the whole argument.

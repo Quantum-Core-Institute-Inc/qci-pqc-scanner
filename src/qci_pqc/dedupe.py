@@ -61,6 +61,9 @@ def _normalize_path(path: str) -> str:
 
 
 def _key(f: Finding, window: int) -> tuple:
+    if f.source_scanner == "qci-ipsec":
+        # A proposal can name several sizes or modes of the same algorithm.
+        return (_normalize_family(f.family), _normalize_path(f.evidence_path), f.evidence_line, f.parameter_set)
     line_bucket = (f.evidence_line or 0) // (window * 2 + 1)
     # Artifacts have no line. The snippet names the class and method.
     site = f.evidence_snippet if (f.evidence_line or 0) == 0 else ""
