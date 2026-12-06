@@ -9,7 +9,7 @@
 
 **Version:** 2.3.5
 
-**2.3.5** is the current release. 2.3.4.8 shipped: SHA3 by size, TEA, LMS and XMSS by SPKI OID, and the finding page. Release notes: [RELEASE-2.3.4.8.md](RELEASE-2.3.4.8.md).
+**2.3.5** detects SHA-384 and SHA3-256 fully, reads DER certificates, and emits both halves of a signature algorithm when the public key is post-quantum. Precision is still open: ten false positives. Release notes: [RELEASE-2.3.5.md](RELEASE-2.3.5.md).
 
 **2.3.4.7** reads dependency versions from lockfiles, detects LMS and XMSS, and states when key exchange and signatures differ. A waiver key matches. Release notes: [RELEASE-2.3.4.7.md](RELEASE-2.3.4.7.md).
 
