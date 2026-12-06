@@ -285,7 +285,7 @@ PATTERNS = [
 
     # Asset and indirection forms.
     (r"BEGIN (?:RSA |EC )?PRIVATE KEY", "Private-Key", QuantumStatus.VULNERABLE, False, "key"),
-    (r"getattr\s*\(\s*hashes\s*,|functools\.partial\s*\(\s*hmac\.new", "HMAC", QuantumStatus.WEAK, True, "mac"),
+    (r"functools\.partial\s*\(\s*hmac\.new", "HMAC", QuantumStatus.WEAK, True, "mac"),
     (r"\bLMS(?:[_-]|\b)|lms_verify|LMSigParameters|LMOTS_", "LMS", QuantumStatus.PQC, False, "sign"),
     (r"\bTEA_DELTA\b|\bdelta\s*=\s*0x9E3779B9\b|0x9E3779B9.*\bTEA\b|\bTEA\b.*0x9E3779B9|\btea(?:_?delta)?\b", "TEA", QuantumStatus.WEAK, True, "cipher"),
     (r"\bXMSS(?:[_-]|\b)|XMSSParameterSpec", "XMSS", QuantumStatus.PQC, False, "sign"),
@@ -570,7 +570,9 @@ def scan_path(root: Path) -> Iterator[Finding]:
                         code_part,
                         re.I,
                     )
-                    if re.search(r"[\"'][^\"']*(?:DSA|DH|HMAC|SHA-?1|PBKDF2|ML-KEM|ML-DSA)", code_part, re.I):
+                    if re.search(r"\.(?:warning|info|error|debug)\s*\(", code_part):
+                        continue
+                    if re.search(r"[\"'][^\"']*(?:DSA|DH|HMAC|SHA-?1|PBKDF2|ML-KEM|ML-DSA|SHA3)", code_part, re.I):
                         is_use = re.search(
                             r"getInstance|generate_|hmac\.new|hashlib|Mac\.|pbkdf2|createHash|createHmac|EVP_|mlkem.|KeyEncapsulation\s*\(|Signature\s*\(|[A-Z_]+\s*\(\s*[\"']",
                             code_part,
