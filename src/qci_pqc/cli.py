@@ -8,14 +8,14 @@ import click
 
 from . import __version__
 from .models import Inventory
-from .ownership import assign_ownership, load_ownership
+from .ownership import OWNERSHIP_FIELDS, assign_ownership, load_ownership
 from .report import write_reports
 from .adapters import get_adapter
 from .dedupe import deduplicate
 from .enrich import enrich_findings
 from .compliance import (
     apply_ignore, diff_baseline, evidence_manifest, export_tickets,
-    load_baseline, load_ignore, save_baseline as write_baseline,
+    load_baseline, load_ignore, save_baseline as write_baseline, ticket_readiness,
 )
 from .calibrate import calibrate as run_calibrate
 from .scoring import compute_readiness, score_scanner
@@ -53,7 +53,7 @@ def serve(host: str, port: int, out: str):
 @click.option("--ignore", type=click.Path(path_type=Path), help="Ignore file (family|file|line)")
 @click.option("--baseline", type=click.Path(path_type=Path), help="Baseline JSON for diff")
 @click.option("--save-baseline", type=click.Path(path_type=Path), help="Write current findings as baseline")
-@click.option("--tickets", is_flag=True, help="Export ticket JSON for GRC/ticketing")
+@click.option("--tickets", is_flag=True, help="Export ready remediation tickets to JSON")
 @click.option("--supplier-cbom", type=click.Path(path_type=Path), help="Supplier CycloneDX CBOM to reconcile")
 @click.option("--metadata", type=click.Path(exists=True, dir_okay=False, path_type=Path),
               help="Ownership metadata JSON (owner, system, data_lifetime)")
@@ -210,8 +210,9 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
             "data_lifetime": f.data_lifetime or None,
             "ownership_sources": {
                 field: f.ownership_sources.get(field)
-                for field in ("owner", "system", "data_lifetime")
+                for field in OWNERSHIP_FIELDS
             },
+            **ticket_readiness(f),
             "priority": getattr(f, "priority_score", 0),
             "recommendation": getattr(f, "recommendation", ""),
             "timeline": getattr(f, "timeline_flags", []),
@@ -234,9 +235,15 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
         revision = subprocess.check_output(["git", "-c", "core.fsmonitor=", "-c", "core.hooksPath=/dev/null", "rev-parse", "HEAD"], cwd=path, text=True, stderr=subprocess.DEVNULL, env={"GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null", "PATH": "/usr/bin:/bin"}).strip()
     except Exception:
         revision = ""
+    ticket_summary = None
     if tickets:
-        n = export_tickets(all_findings, out_path / "tickets.json")
-        status(f"Exported {n} tickets to {out_path}/tickets.json")
+        ticket_path = out_path / "tickets.json"
+        exported = export_tickets(all_findings, ticket_path)
+        pending = sum(row["ticket_status"] == "pending" for row in findings_export)
+        ticket_summary = {"exported": exported, "pending": pending}
+        status(f"Exported {exported} ready tickets to {ticket_path}")
+        if pending:
+            status(f"{pending} findings are pending ownership metadata. See {out_path / 'findings.json'}.")
 
     supplier_reconciliation = None
     if supplier_cbom:
@@ -258,6 +265,9 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
             "sarif": str(out_path / "results.sarif"),
         },
     }
+    if ticket_summary is not None:
+        summary["tickets"] = ticket_summary
+        summary["outputs"]["tickets"] = str(ticket_path)
     if supplier_reconciliation is not None:
         summary["outputs"]["supplier_reconciliation"] = str(reconciliation_path)
 

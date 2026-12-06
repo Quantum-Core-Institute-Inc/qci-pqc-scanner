@@ -5,7 +5,8 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from .models import Finding
+from .models import Finding, QuantumStatus
+from .ownership import OWNERSHIP_FIELDS
 
 
 def load_ignore(path: Path | None) -> set[str]:
@@ -99,11 +100,26 @@ def evidence_manifest(out_dir: Path, inv_summary: dict, reproducible: bool = Fal
     return manifest
 
 
+def ticket_readiness(finding: Finding) -> dict:
+    """Return the remediation ticket status and any missing ownership fields."""
+    if finding.quantum_status not in (QuantumStatus.VULNERABLE, QuantumStatus.WEAK):
+        return {"ticket_status": "not_applicable", "missing_ticket_fields": []}
+    missing = []
+    for field in OWNERSHIP_FIELDS:
+        value = getattr(finding, field)
+        if not isinstance(value, str) or not value.strip():
+            missing.append(field)
+    return {
+        "ticket_status": "pending" if missing else "ready",
+        "missing_ticket_fields": missing,
+    }
+
+
 def export_tickets(findings: list[Finding], path: Path):
-    """Simple JSON export suitable for import into Jira/ServiceNow-style tools."""
+    """Export only ready remediation tickets for Jira/ServiceNow-style import."""
     tickets = []
     for f in findings:
-        if f.quantum_status.value not in ("vulnerable", "weak"):
+        if ticket_readiness(f)["ticket_status"] != "ready":
             continue
         tickets.append({
             "summary": f"PQC: {f.family} ({f.quantum_status.value}) in {Path(f.evidence_path).name}",

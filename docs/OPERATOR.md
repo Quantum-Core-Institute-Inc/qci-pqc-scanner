@@ -18,7 +18,7 @@ Semgrep / cryptoscan / qscan adapters need their binaries present locally.
 | `results.sarif` | SARIF for CI / code scanning |
 | `findings.json` | Structured findings |
 | `evidence-manifest.json` | SHA-256 hashes for audit evidence |
-| `tickets.json` | Optional GRC/ticket export (`--tickets`) |
+| `tickets.json` | Optional export of ready remediation tickets (`--tickets`) |
 
 ## Compliance workflow
 
@@ -128,3 +128,8 @@ The existing flat file remains supported, including legacy lifetime strings such
 ```
 
 Use a positive whole number followed by `hour`, `day`, `week`, `month`, or `year` (singular or plural) for structured lifetimes. An application entry applies to findings whose `app_path` matches its directory exactly. Each omitted or `null` field falls back to its scan-wide default. If neither entry supplies a value, `findings.json` reports the field as `null`. The `ownership_sources` object gives the JSON Pointer to each value in the supplied metadata file, or `null` when it is missing.
+
+
+## Remediation ticket readiness
+
+A weak or vulnerable finding becomes eligible for export to `tickets.json` when its owner, system, and data lifetime are all present. Incomplete findings remain in `findings.json` with `ticket_status: pending` and a `missing_ticket_fields` list. The other states are `ready` and `not_applicable`. With `--tickets --json`, the CLI summary gives the number exported and the number pending.

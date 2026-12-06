@@ -82,7 +82,7 @@ def test_scan_keeps_legacy_metadata_and_uses_application_entries(tmp_path):
     } for f in old_findings)
 
     structured = tmp_path / "structured"
-    metadata.write_text('{"defaults":{"owner":"default-team"}, "applications":{"billing":{"owner":"billing-team"}}}')
+    metadata.write_text('{"defaults":{"owner":"default-team","system":"ledger","data_lifetime":"7 years"}, "applications":{"billing":{"owner":"billing-team"}}}')
     result = runner.invoke(cli, [*args, "--out", str(structured)])
     assert result.exit_code == 0, result.output
     assert json.loads(result.stdout)["findings"]
@@ -120,7 +120,7 @@ def test_scan_resolves_each_field_on_the_exact_application_boundary(tmp_path):
         },
     }))
     out = tmp_path / "results"
-    result = CliRunner().invoke(cli, ["scan", str(project), "--metadata", str(metadata), "--out", str(out)])
+    result = CliRunner().invoke(cli, ["scan", str(project), "--metadata", str(metadata), "--out", str(out), "--tickets", "--json"])
     assert result.exit_code == 0, result.output
     findings = json.loads((out / "findings.json").read_text())
     workers = {row["app_path"]: row for row in findings if row["path"].endswith("/worker.py")}
@@ -153,3 +153,20 @@ def test_scan_resolves_each_field_on_the_exact_application_boundary(tmp_path):
         <= {p["name"]: p["value"] for p in component["properties"]}.items()
         for component in matches
     )
+
+    tickets = json.loads((out / "tickets.json").read_text())
+    assert {ticket["owner"] for ticket in tickets} == {"billing-team", "settlement-team"}
+    for row in (billing, settlement):
+        assert row["ticket_status"] == "ready"
+        assert row["missing_ticket_fields"] == []
+    for row in (workers["services/unassigned"], shared):
+        assert row["ticket_status"] == "pending"
+        assert row["missing_ticket_fields"] == ["owner", "data_lifetime"]
+
+    summary = json.loads(result.stdout)
+    assert summary["tickets"] == {
+        "exported": len(tickets),
+        "pending": sum(row["ticket_status"] == "pending" for row in findings),
+    }
+    assert summary["tickets"]["pending"] > 0
+    assert summary["outputs"]["tickets"] == str(out / "tickets.json")
