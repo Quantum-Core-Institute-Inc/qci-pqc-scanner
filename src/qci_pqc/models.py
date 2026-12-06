@@ -12,6 +12,18 @@ class QuantumStatus(str, Enum):
     UNKNOWN = "unknown"
 
 
+@dataclass(frozen=True)
+class CertificateEvidence:
+    fingerprint: str
+    not_before: str
+    not_after: str
+    public_key_oid: str
+    key_primitive: str
+    key_functions: tuple[str, ...]
+    signature_name: str
+    signature_oid: str
+
+
 @dataclass
 class Finding:
     id: str
@@ -39,6 +51,8 @@ class Finding:
     curve: str = ""
     issuer: str = ""
     risk_category: str = ""
+    certificate: CertificateEvidence | None = None
+    certificate_role: str = ""
 
 
 @dataclass
