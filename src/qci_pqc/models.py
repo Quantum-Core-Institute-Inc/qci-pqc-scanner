@@ -24,6 +24,17 @@ class CertificateEvidence:
     signature_oid: str
 
 
+@dataclass(frozen=True)
+class ImageLibraryEvidence:
+    archive: str
+    abi: str
+    package: str | None = None
+    version: str | None = None
+    architecture: str | None = None
+    library_path: str | None = None
+    ownership_source: str | None = None
+
+
 @dataclass
 class Finding:
     id: str
@@ -53,6 +64,7 @@ class Finding:
     risk_category: str = ""
     certificate: CertificateEvidence | None = None
     certificate_role: str = ""
+    image_library: ImageLibraryEvidence | None = None
 
 
 @dataclass

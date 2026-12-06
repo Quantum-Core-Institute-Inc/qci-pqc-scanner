@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from functools import cache
 from pathlib import Path
 import tokenize
 
+from .image_dpkg import DPKG_STATUS
 from .models import Finding
 from .python_links import dependencies, python_calls
 
@@ -72,6 +74,9 @@ def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = Tru
             except ValueError:
                 evidence = Path("..")
         app_path, marker = (Path("."), None) if base is None or ".." in evidence.parts else boundary(evidence.parent)
+        image = f.image_library
+        if image is not None:
+            app_path, marker = Path(image.archive), None
         attribution = None
         if (
             base is not None and ".." not in evidence.parts and marker is not None
@@ -92,7 +97,15 @@ def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = Tru
             "app": app if app_path == Path(".") else app_path.as_posix(),
             "app_path": app_path.as_posix(),
             "app_manifest": marker.as_posix() if marker is not None else None,
-            "library": attribution["package"] if attribution else f.family if f.source_scanner == "qci-deps" else "",
+            **({
+                "app_kind": "container",
+                "image_library_evidence": {
+                    **asdict(image),
+                    "version_status": "observed" if image.version else "unknown",
+                    "version_source": DPKG_STATUS.as_posix() if image.version else None,
+                },
+            } if image is not None else {}),
+            "library": attribution["package"] if attribution else f.family if image or f.source_scanner == "qci-deps" else "",
             **({"library_attribution": attribution} if attribution is not None else {}),
             "implemented_by": f.parameter_set or "",
         })

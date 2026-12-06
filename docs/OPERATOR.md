@@ -94,6 +94,12 @@ The dependency graph in `report.html` previews the rows in `graph.json`. Each fi
 
 The CycloneDX CBOM includes a component for each application boundary. Application dependency entries reference scoped findings and library components. A library with supported attribution uses a `provides` link to the finding. The finding also carries `qci:applicationRef` and, when available, `qci:libraryRef`. The version-bearing library components are scoped to their own application and carry the same version evidence as the graph.
 
+## OpenSSL builds in filesystem archives
+
+Place a flattened Linux root filesystem tarball under the scan directory. For an ELF executable that imports a versioned OpenSSL ABI, the scan can report the Debian-family package build recorded in the archive. It requires an installed `libssl` package record in `var/lib/dpkg/status`, a matching file in the package ownership list, and one matching ELF library file. The CBOM records the archive, importing executable, ABI, and the package evidence. Missing or conflicting evidence leaves the exact build unknown.
+
+This covers flattened filesystem archives subject to the existing 50 MB extraction limit. Package evidence from layered image archives and verification of a running loader are outside this scope.
+
 ## Fields from metadata
 
 | Field | From |
