@@ -284,7 +284,7 @@ PATTERNS = [
     (r"RSACryptoServiceProvider|RSA\.Create", "RSA", QuantumStatus.VULNERABLE, False, "sign"),
 
     # Asset and indirection forms.
-    (r"BEGIN (?:RSA |EC )?PRIVATE KEY|BEGIN CERTIFICATE", "Private-Key", QuantumStatus.VULNERABLE, False, "key"),
+    (r"BEGIN (?:RSA |EC )?PRIVATE KEY", "Private-Key", QuantumStatus.VULNERABLE, False, "key"),
     (r"getattr\s*\(\s*hashes\s*,|functools\.partial\s*\(\s*hmac\.new", "HMAC", QuantumStatus.WEAK, True, "mac"),
     (r"\bLMS(?:[_-]|\b)|lms_verify|LMSigParameters|LMOTS_", "LMS", QuantumStatus.PQC, False, "sign"),
     (r"\bTEA_DELTA\b|\bdelta\s*=\s*0x9E3779B9\b|0x9E3779B9.*\bTEA\b|\bTEA\b.*0x9E3779B9|\btea(?:_?delta)?\b", "TEA", QuantumStatus.WEAK, True, "cipher"),
@@ -322,7 +322,7 @@ PATTERNS = [
     # Load balancer and proxy config that is checked in. The negotiated
     # suite on the wire is still out of scope.
     (r"ssl_ciphers\s+.*(?:3DES|RC4|DES)", "Weak-Cipher", QuantumStatus.WEAK, True, "cipher"),
-    (r"ssl_protocols\s+.*TLSv1(?:\.0|\.1)?\b", "TLS-1.0", QuantumStatus.VULNERABLE, False, "protocol"),
+    (r"ssl_protocols\s+.*TLSv1(?:\.0|\.1)?(?!\.\d)\b", "TLS-1.0", QuantumStatus.VULNERABLE, False, "protocol"),
     (r"ciphers\s+.*(?:3DES|RC4)|ssl-default-bind-ciphers", "Weak-Cipher", QuantumStatus.WEAK, True, "cipher"),
     # nginx / Apache
 
