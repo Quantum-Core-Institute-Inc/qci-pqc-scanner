@@ -3,19 +3,26 @@ name: Regression gate
 on:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   gate:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -e ".[x509]"
-      - name: Fail on a new vulnerable finding
+      - name: Compare vulnerable findings against the PR base
+        shell: bash
         run: |
-          if [ -f baseline.json ]; then
-            pql-cli diff . --baseline baseline.json
-          else
-            echo "No baseline.json; skipping regression gate"
-          fi
+          mkdir -p "$RUNNER_TEMP/regression-base" "$RUNNER_TEMP/regression-merged"
+          git archive HEAD^1 | tar -xf - -C "$RUNNER_TEMP/regression-base"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/regression-merged"
+          python .github/scripts/check_crypto_regressions.py \
+            "$RUNNER_TEMP/regression-base" "$RUNNER_TEMP/regression-merged"
