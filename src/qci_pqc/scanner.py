@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Iterator
 
-from . import ipsec
+from . import direct_api, ipsec
 from . import params
 from . import tls
 from . import minified
@@ -484,6 +484,10 @@ def scan_path(root: Path) -> Iterator[Finding]:
             continue
 
         lines = text.splitlines()
+        for extra in direct_api.inspect_calls(path, root, text, lines):
+            finding_id += 1
+            extra.id = f"QCI-{finding_id:04d}"
+            yield extra
         ipsec_families: dict[int, set[str]] = {}
         for extra in ipsec.inspect_proposals(path, root, lines):
             used("ipsec")
@@ -730,8 +734,9 @@ def scan_path(root: Path) -> Iterator[Finding]:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except Exception:
             continue
+        identifiers = set(re.findall(r"\b[A-Za-z_]\w*\b", text))
         for name, value in constants.items():
-            if name in text and value in {"AES/GCM", "AES/CBC", "RSA", "SHA-256"}:
+            if name in identifiers and value in {"AES/GCM", "AES/CBC", "RSA", "SHA-256"}:
                 finding_id += 1
                 yield Finding(
                     id=f"QCI-{finding_id:04d}",
