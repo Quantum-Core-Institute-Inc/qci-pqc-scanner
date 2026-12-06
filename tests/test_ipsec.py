@@ -39,8 +39,8 @@ def test_legacy_ipsec_proposals_preserve_source_lines_and_weakness(tmp_path):
     )
     findings = list(scan_path(tmp_path))
     by_site = {(f.evidence_line, f.family): f for f in findings}
-    dh = by_site[2, "DH"]
-    assert (dh.parameter_set, dh.quantum_status, dh.classical_weak) == (
+    group = by_site[2, "DH"]
+    assert (group.parameter_set, group.quantum_status, group.classical_weak) == (
         "1024", QuantumStatus.VULNERABLE, True,
     )
     assert by_site[2, "HMAC"].parameter_set == "SHA-1"

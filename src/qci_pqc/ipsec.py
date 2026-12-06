@@ -30,7 +30,8 @@ def _component(token: str) -> tuple[str, str, str, QuantumStatus, bool] | None:
         return "HMAC", f"SHA-{digest}", "mac", QuantumStatus.SAFE_SYMMETRIC, False
     if match := _MODP.fullmatch(token):
         bits = match.group(1)
-        return "DH", bits, "kex", QuantumStatus.VULNERABLE, int(bits) < 2048
+        status = QuantumStatus.VULNERABLE
+        return "DH", bits, "kex", status, int(bits) < 2048
     if token in {"curve25519", "x25519"}:
         return "X25519", "X25519", "kex", QuantumStatus.VULNERABLE, False
     return None
