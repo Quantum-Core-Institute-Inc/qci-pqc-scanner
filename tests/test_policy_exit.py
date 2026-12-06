@@ -1,3 +1,4 @@
+import json
 import pytest
 from pathlib import Path
 from click.testing import CliRunner
@@ -9,8 +10,10 @@ def test_policy_violation_exits_1(tmp_path):
     (target / "a.py").write_text('from cryptography.hazmat.primitives.asymmetric import rsa\nrsa.generate_private_key(public_exponent=65537, key_size=2048)\n')
     pol = tmp_path / "policy.json"
     pol.write_text('{"fail_on": ["vulnerable"]}')
-    result = CliRunner().invoke(scan, [str(target), "--policy", str(pol), "--out", str(tmp_path / "out")])
+    result = CliRunner().invoke(scan, [str(target), "--policy", str(pol), "--out", str(tmp_path / "out"), "--json"])
     assert result.exit_code == 1
+    assert json.loads(result.stdout)["findings"] > 0
+    assert "Policy violations" in result.stderr
 
 def test_waived_finding_does_not_fail(tmp_path):
     target = tmp_path / "src"
