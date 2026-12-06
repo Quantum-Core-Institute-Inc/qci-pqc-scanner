@@ -570,8 +570,10 @@ def scan_path(root: Path) -> Iterator[Finding]:
                         code_part,
                         re.I,
                     )
+                    # A log line is not a use, unless it also calls a crypto API.
                     if re.search(r"\.(?:warning|info|error|debug|Printf|Println|Print)\s*\(|log\.(?:Printf|Println|Print)\s*\(", code_part):
-                        continue
+                        if not re.search(r"hashlib|hmac\.new|getInstance|createHash|EVP_|Cipher\(", code_part):
+                            continue
                     if re.search(r"[\"'][^\"']*(?:DSA|DH|HMAC|SHA-?1|PBKDF2|ML-KEM|ML-DSA|SHA3)", code_part, re.I):
                         is_use = re.search(
                             r"getInstance|generate_|hmac\.new|hashlib|Mac\.|pbkdf2|createHash|createHmac|EVP_|mlkem.|KeyEncapsulation\s*\(|Signature\s*\(|[A-Z_]+\s*\(\s*[\"']",

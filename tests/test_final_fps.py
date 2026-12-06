@@ -15,3 +15,7 @@ def test_getattr_hashes_is_not_hmac(tmp_path):
 def test_go_log_printf_is_not_a_finding(tmp_path):
     (tmp_path / "a.go").write_text('log.Printf("SHA3-256 checksums in the export")\n')
     assert not any(h.family == "SHA3-256" for h in scan_path(tmp_path))
+
+def test_log_with_a_real_call_still_counts(tmp_path):
+    (tmp_path / "a.py").write_text('log.warning("hash %s", hashlib.sha256(b"x").hexdigest())\n')
+    assert any(h.family == "SHA-256" for h in scan_path(tmp_path))
