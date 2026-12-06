@@ -232,59 +232,25 @@ src/qci_pqc/
 
 ## Accuracy
 
-Measured on the golden corpus (`tests/corpus`) — see [docs/CALIBRATION.md](docs/CALIBRATION.md):
-
-| Metric | Value |
-|--------|-------|
-| Recall | **1.0** |
-| Precision | **0.744** |
-| True positives | 32 / 32 |
-| False positives (negative files) | **0** |
-
-```bash
-qci-pqc scan tests/corpus --calibrate
-PYTHONPATH=src python -m pytest tests/test_calibration.py -q
-```
-
-These numbers apply to the included corpus only. They are not a claim of complete coverage.
-
 ### On the QCI CBOM Benchmark
 
-The [main commit through PR #316](https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner/commit/1dc44cac50eee3cef25dff2829af4a8bf37151fb) was measured on [QCI CBOM Benchmark 2.6.8](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark/tree/v2.6.8), before the v2.5.0 version bump.
+QCI scanner [v3.0.0](https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner/releases/tag/v3.0.0) was measured using the internal adapter on [CBOM Benchmark 2.6.10](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark/tree/v2.6.10). These results are from a local replay of the public corpus.
 
 | Metric | Value |
-|--------|-------|
+| --- | --- |
 | Recall | 90.5% (371 of 410) |
-| Precision | 100% (0 false positives) |
+| Precision | 100.0% (0 false positives) |
 | Parameters correct (of detected) | 93.8% |
-| Configuration recall | 98.4% |
-| Completeness of detected configurations | 100% |
+| Configuration recall | 98.4% (61 of 62) |
+| Completeness of detected configurations | 100% (61 of 61) |
 | PQC findings | 44 of 44 |
 | Binary honesty | Pass |
 
-See the [v2.5.0 release notes](docs/releases/v2.5.0.md) for changes and [calibration results](docs/CALIBRATION.md) for benchmark history.
+Benchmark 2.6.10 includes the [fixture-scoring correction](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark/pull/84). Replaying the same v3.0.0 CBOM with the earlier 2.6.9 scorer at `5e540ac` yielded 98.1% precision because it counted seven findings from separately scored fixtures.
 
-#### Historical run on Benchmark 2.6.6
+### Bundled calibration
 
-Version 2.3.4.5, measured on [QCI CBOM Benchmark](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark) 2.6.6 (410 findings across seven languages, certificates, keys, configs and compiled code):
-
-| Metric | Value |
-|--------|-------|
-| Recall | 76.6% (79.8% in the scanner's declared scope) |
-| Precision | 100%, no false positives |
-| PQC over-claims | 0 |
-| Parameters correct (of detected) | 92.7% |
-| Ticket-ready (of detected) | 86.9% |
-| Crypto libraries in the right manifest | 27 of 28 |
-| Overfit gap on a private holdout set | -1.6 points (95% interval -6.5 to +3.2), not significant |
-
-Quantum Core Institute writes both this scanner and the benchmark, so check the result instead of taking it on trust. The benchmark publishes the evidence bundle for this run (`evidence/qci-v2.3.4.5`), which `bench.py verify` re-derives from the scanner's raw output, and [its comparison](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark/blob/main/reports/comparison.md) scores other scanners on the same corpus.
-
-Version 2.3.4.3 scored 62.2% recall on the same corpus. The gain is TLS cipher suites, minified JavaScript, compiled Java and native binaries.
-
-Where 2.3.4.5 falls short on that corpus: non-code assets (39 of 66 findings, with IPsec configs the largest in-scope gap), string assembly, reflection and hand-rolled algorithms (12 of 42 Tier 5 findings missed), and SHA3-256, LMS and XMSS, which it does not detect. The benchmark's [findings for this scanner](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark/blob/main/integrations/qci-pqc/FINDINGS.md) list each gap.
-
-What the scanner does not cover is in [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+The bundled `tests/corpus` suite is a development check. See the [calibration report](docs/CALIBRATION.md) for the v3.0.0 run, its scoring rules, and historical results. See [scanner limitations](docs/LIMITATIONS.md) for coverage boundaries.
 
 ---
 
