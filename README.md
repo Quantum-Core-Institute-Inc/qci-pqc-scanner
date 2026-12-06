@@ -323,6 +323,8 @@ Also TLS and SSH configuration signals.
 
 ## Documentation
 
+- [The precision rule](docs/PRECISION-RULE.md). A pattern is not merged unless the negative control passes.
+
 - [How a finding is made](docs/HOW-A-FINDING.md). What is read, how a name becomes a finding, what is written.
 
 | Document | Contents |
