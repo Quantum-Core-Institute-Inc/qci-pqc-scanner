@@ -35,7 +35,7 @@ def to_cyclonedx(inv: Inventory) -> dict:
             primitive = "hash"
         elif role == "mac":
             primitive = "mac"
-        elif role == "encrypt":
+        elif role in {"encrypt", "decrypt"}:
             primitive = "ae"
         else:
             primitive = "other"
@@ -48,6 +48,7 @@ def to_cyclonedx(inv: Inventory) -> dict:
             "signature": "sign",
             "hash": "digest",
             "encrypt": "encrypt",
+            "decrypt": "decrypt",
             "keygen": "keygen",
             "key": "other",
             "mac": "tag",
