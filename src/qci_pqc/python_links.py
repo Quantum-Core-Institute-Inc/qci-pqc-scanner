@@ -52,25 +52,13 @@ def _dotted(node: ast.AST) -> tuple[str, ...]:
     return ()
 
 
-def python_calls(source: str) -> dict[tuple[int, str], tuple[str, str, int]]:
-    if PACKAGE not in source:
-        return {}
-    try:
-        tree = ast.parse(source)
-    except (SyntaxError, ValueError, RecursionError):
-        return {}
-
-    imports = {}
+def _bindings(tree: ast.Module) -> Counter[str]:
     bindings: Counter[str] = Counter()
     for node in ast.walk(tree):
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             for item in node.names:
                 local = item.asname or item.name.split(".")[0]
                 bindings[local] += 1
-                if node in tree.body and isinstance(node, ast.Import):
-                    imports[local] = (item.name if item.asname else local, node.lineno)
-                elif node in tree.body and isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-                    imports[local] = (f"{node.module}.{item.name}", node.lineno)
         elif isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, (ast.Store, ast.Del)):
             if names := _dotted(node):
                 bindings[names[0]] += 1
@@ -80,6 +68,28 @@ def python_calls(source: str) -> dict[tuple[int, str], tuple[str, str, int]]:
             bindings[node.name] += 1
         elif isinstance(node, ast.MatchMapping) and node.rest:
             bindings[node.rest] += 1
+
+    return bindings
+
+
+def python_calls(source: str, *, tree: ast.Module | None = None) -> dict[tuple[int, str], tuple[str, str, int]]:
+    if PACKAGE not in source:
+        return {}
+    try:
+        tree = tree if tree is not None else ast.parse(source)
+    except (SyntaxError, ValueError, RecursionError):
+        return {}
+
+    imports = {}
+    bindings = _bindings(tree)
+    for node in tree.body:
+        if isinstance(node, ast.Import):
+            for item in node.names:
+                local = item.asname or item.name.split(".")[0]
+                imports[local] = (item.name if item.asname else local, node.lineno)
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            for item in node.names:
+                imports[item.asname or item.name] = (f"{node.module}.{item.name}", node.lineno)
 
     if bindings["*"]:
         return {}

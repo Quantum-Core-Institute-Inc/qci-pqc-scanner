@@ -19,6 +19,7 @@ from .deps import scan_dependencies
 from .infrastructure_yaml import YamlTlsInventory
 from .artifacts import ARTIFACT_SUFFIXES, scan_artifacts, scan_images, is_elf
 from .crossmod import collect_constants
+from . import python_wrappers
 from .resolve import resolve_configs, resolve_calls_and_maps
 
 # These keys carry certificate evidence only in serialized configuration.
@@ -451,6 +452,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
             except Exception:
                 continue
     finding_id = 0
+    python_sources = {}
     terraform_files = {}
     yaml_tls = YamlTlsInventory()
     for path in root.rglob("*"):
@@ -495,6 +497,8 @@ def scan_path(root: Path) -> Iterator[Finding]:
         except Exception:
             continue
 
+        if path.suffix == ".py" and not path.is_symlink():
+            python_sources[path.relative_to(root)] = text
         if path.suffix.lower() == ".tf" or path.name.lower().endswith(".tf.json"):
             terraform_files[path] = text
         lines = text.splitlines()
@@ -752,6 +756,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
     for extra in chain(
         terraform.inspect_kms(root, terraform_files), terraform.inspect_listeners(root, terraform_files),
         yaml_tls.resolve(), resolve_configs(root), resolve_calls_and_maps(root),
+        python_wrappers.inspect(python_sources, root),
     ):
         finding_id += 1
         extra.id = f"QCI-{finding_id:04d}"

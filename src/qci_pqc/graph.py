@@ -78,11 +78,17 @@ def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = Tru
         if image is not None:
             app_path, marker = Path(image.archive), None
         attribution = None
+        wrapper = f.python_wrapper
         if (
             base is not None and ".." not in evidence.parts and marker is not None
-            and evidence.suffix == ".py" and "qci-pattern" in f.source_scanner.split("+")
+            and evidence.suffix == ".py"
         ):
-            use = calls(evidence).get((f.evidence_line, f.family))
+            use = None
+            if wrapper is not None:
+                use = (wrapper.package, wrapper.api, wrapper.provider_import_line)
+            elif "qci-pattern" in f.source_scanner.split("+"):
+                family = "AES-GCM" if f.family == "AES" and f.parameter_set == "GCM" else f.family
+                use = calls(evidence).get((f.evidence_line, family))
             if use:
                 package, api, import_line = use
                 record = app_dependencies(app_path).get(package)
@@ -107,6 +113,7 @@ def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = Tru
             } if image is not None else {}),
             "library": attribution["package"] if attribution else f.family if image or f.source_scanner == "qci-deps" else "",
             **({"library_attribution": attribution} if attribution is not None else {}),
+            **({"python_wrapper": asdict(wrapper)} if wrapper is not None else {}),
             "implemented_by": f.parameter_set or "",
         })
     return edges
