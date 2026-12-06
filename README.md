@@ -7,7 +7,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CycloneDX 1.6](https://img.shields.io/badge/CycloneDX-1.6-green.svg)](https://cyclonedx.org/)
 
-**Version:** 2.3.5
+**Version:** 2.3.6
+
+**2.3.6** is the first release above 99% precision. 99.7% on Benchmark 2.6.8, one false positive that does not reproduce. Release notes: [RELEASE-2.3.6.md](RELEASE-2.3.6.md).
 
 **2.3.5** detects SHA-384 and SHA3-256 fully, reads DER certificates, and emits both halves of a signature algorithm when the public key is post-quantum. Precision is still open: ten false positives. Release notes: [RELEASE-2.3.5.md](RELEASE-2.3.5.md).
 
@@ -373,6 +375,7 @@ This project is an independent implementation.
 
 | Version | Summary |
 |---|---|
+| 2.3.6 | Precision 99.7%. Log lines are not uses. |
 | 2.3.5 | Version bump. |
 | 2.3.4.8 | SHA3 by size, TEA, LMS/XMSS keys. |
 | 2.3.4.7 | Versions from lockfiles. LMS and XMSS. Role summary. |
