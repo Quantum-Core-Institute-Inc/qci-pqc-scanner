@@ -652,9 +652,13 @@ code {{ background: #f4f4f4; padding: 2px 4px; border-radius: 3px; }}
 </html>"""
 
 
-def write_reports(inv: Inventory, out_dir: Path, *, scan_root: Path | None = None):
+def write_reports(
+    inv: Inventory, out_dir: Path, *,
+    scan_root: Path | None = None, edges: list[dict] | None = None,
+):
     out_dir.mkdir(parents=True, exist_ok=True)
-    edges = link(inv.findings, scan_root) if scan_root is not None else None
+    if edges is None and scan_root is not None:
+        edges = link(inv.findings, scan_root)
     (out_dir / "cbom.json").write_text(json.dumps(to_cyclonedx(inv, edges=edges), indent=2))
     (out_dir / "results.sarif").write_text(json.dumps(to_sarif(inv), indent=2))
     (out_dir / "scan-coverage.json").write_text(json.dumps(getattr(inv, 'scan_coverage', {}), indent=2) + "\n")
