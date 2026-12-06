@@ -5,6 +5,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .infrastructure_evidence import tls_policy_details
 from .models import Finding, QuantumStatus
 from .ownership import ownership_values
 
@@ -130,9 +131,18 @@ def export_tickets(findings: list[Finding], path: Path):
     for f in findings:
         if ticket_readiness(f)["ticket_status"] != "ready":
             continue
+        description = [
+            f.recommendation or f.notes,
+            f"Location: {f.evidence_path}:{f.evidence_line}",
+        ]
+        subject = Path(f.evidence_path).name
+        if policy := f.tls_policy:
+            subject = policy.resource
+            description.extend([f"Finding {f.id}", *tls_policy_details(policy)])
+        description.append(f"Timeline: {'; '.join(f.timeline_flags)}")
         tickets.append({
-            "summary": f"PQC: {f.family} ({f.quantum_status.value}) in {Path(f.evidence_path).name}",
-            "description": f"{f.recommendation or f.notes}\nLocation: {f.evidence_path}:{f.evidence_line}\nTimeline: {'; '.join(f.timeline_flags)}",
+            "summary": f"PQC: {f.family} ({f.quantum_status.value}) in {subject}",
+            "description": "\n".join(description),
             "priority": "High" if f.quantum_status.value == "vulnerable" else "Medium",
             "labels": ["pqc", f.quantum_status.value, f.family.lower()],
             "location": f"{f.evidence_path}:{f.evidence_line}",

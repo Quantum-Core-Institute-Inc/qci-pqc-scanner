@@ -12,6 +12,7 @@ from .cbom_graph import add_components_and_links, stable_ref
 from .compliance import finding_remediation
 from .graph import link
 from .image_dpkg import DPKG_STATUS
+from .infrastructure_evidence import tls_policy_details
 from .models import Finding, Inventory, QuantumStatus
 from .ownership import OWNERSHIP_FIELDS
 
@@ -514,19 +515,7 @@ def _finding_evidence_html(finding: Finding) -> str:
     policy = finding.tls_policy
     if policy is None:
         return snippet
-    fields = [f"{policy.resource}.{policy.field}"]
-    fields.extend(value for value in (policy.policy, policy.reference, policy.mode, policy.trust, policy.validation_hostname) if value)
-    if policy.minimum_tls_version:
-        fields.append(f"Minimum {policy.minimum_tls_version}")
-    if policy.maximum_tls_version:
-        fields.append(f"Maximum {policy.maximum_tls_version}")
-    if policy.reference_resolution:
-        fields.append(f"Reference {policy.reference_resolution}")
-    if len(fields) == 1:
-        fields.append("Unknown policy")
-    if policy.reason:
-        fields.append(policy.reason)
-    return snippet + "<br>" + "<br>".join(html.escape(field) for field in fields)
+    return snippet + "<br>" + "<br>".join(html.escape(line) for line in tls_policy_details(policy))
 
 
 def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
