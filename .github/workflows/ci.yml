@@ -23,6 +23,17 @@ jobs:
           # Semgrep is optional; do not fail CI if the binary is absent
           PYTHONPATH=src python -m pytest tests/test_corpus.py::test_semgrep_corpus -q || echo "Semgrep adapter skipped or unavailable"
 
+      - name: Verify installed wheel includes Semgrep rules
+        run: |
+          python -m pip wheel --no-deps --wheel-dir /tmp/qci-wheel .
+          python -m pip install --force-reinstall --no-deps /tmp/qci-wheel/*.whl
+          python - <<'PY'
+          from pathlib import Path
+          import qci_pqc
+          rules = Path(qci_pqc.__file__).with_name("rules") / "crypto.yml"
+          assert rules.is_file(), f"Missing rules in installed wheel: {rules}"
+          PY
+
       - name: Smoke scan + CBOM schema validation
         run: |
           PYTHONPATH=src python -m qci_pqc.cli scan tests/corpus --reproducible --out /tmp/ci-out
