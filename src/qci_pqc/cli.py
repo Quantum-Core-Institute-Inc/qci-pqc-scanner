@@ -300,7 +300,7 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
         n_viol = len(inv.policy_result.get("violations", []))
         n_waived = len(inv.policy_result.get("waived", []))
         waived_keys = {w.get("key") for w in inv.policy_result.get("waived", [])}
-        click.echo(f"Policy: {n_viol} violations, {n_waived} waived")
+        status(f"Policy: {n_viol} violations, {n_waived} waived")
         if not inv.policy_result.get("passed", True):
             click.echo(f"Policy violations: {n_viol}", err=True)
             sys.exit(1)

@@ -44,7 +44,8 @@ jobs:
 
             ### Install
             ```bash
-            pip install qci-pqc-scan
+            gh release download ${{ github.ref_name }} --repo ${{ github.repository }} --pattern "*.whl"
+            python -m pip install ./qci_pqc_scan-*.whl
             ```
 
             ### Verify
