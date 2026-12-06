@@ -7,7 +7,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CycloneDX 1.6](https://img.shields.io/badge/CycloneDX-1.6-green.svg)](https://cyclonedx.org/)
 
-**Version:** 2.8.0
+**Version:** 3.0.0
+
+**3.0.0** reports which evidence layers a scan inspected, which settings remain unresolved, and which runtime layers are unavailable. It also adds shared Python wrapper attribution, optional application-scoped SBOM evidence, and more verified AWS TLS policy mappings. See the [3.0.0 release notes](RELEASE-3.0.0.md).
 
 **2.8.0** inventories TLS policy evidence in checked-in Terraform AWS load-balancer listeners, Kubernetes Ingress and Gateway API objects, and Envoy static listeners. See the [2.8.0 release notes](RELEASE-2.8.0.md).
 
@@ -401,6 +403,7 @@ This project is an independent implementation.
 
 | Version | Summary |
 |---|---|
+| 3.0.0 | Scan visibility, shared Python wrapper attribution, supplied SBOM evidence, and expanded AWS TLS policy mappings. |
 | 2.8.0 | TLS policies in checked-in Terraform, Kubernetes, and Envoy infrastructure. |
 | 2.7.0 | Application ownership and remediation ticket readiness. |
 | 2.6.0 | Application and library graph with version evidence. |

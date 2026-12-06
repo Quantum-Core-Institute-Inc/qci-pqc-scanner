@@ -155,7 +155,7 @@ The HTML findings table shows owner, system, lifetime, and ticket readiness. Its
 
 The scanner inventories TLS policies on AWS `aws_lb_listener` and `aws_alb_listener` resources when the checked-in listener protocol resolves to HTTPS or TLS. The finding records the resource, `ssl_policy` field, value source and resolution state. Literal values are `declared`. A policy reached through an unambiguous `local` chain in the same module is `resolved`. Omitted and unresolved values are `unknown`.
 
-The scanner records a minimum TLS version only for policy names in its verified AWS mapping. The finding cites the AWS policy table for that protocol. A mapped minimum describes a property of the named policy, and the scanner flags TLS 1.0 as weak. The report does not infer protocol floors from unfamiliar names, substitute provider defaults, read external inputs, or verify a running listener. Terraform JSON and override files are outside this parser's scope and prevent the module's policy values from being resolved.
+The scanner records a minimum TLS version only for policy names in its verified AWS mapping. The finding cites the AWS policy table for that protocol. A mapped minimum describes a property of the named policy, and the scanner flags TLS 1.0 and TLS 1.1 as weak. The report does not infer protocol floors from unfamiliar names, substitute provider defaults, read external inputs, or verify a running listener. Terraform JSON and override files are outside this parser's scope and prevent the module's policy values from being resolved.
 
 ## Kubernetes and Envoy TLS policies
 

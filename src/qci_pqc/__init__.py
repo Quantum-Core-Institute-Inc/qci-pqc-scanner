@@ -2,4 +2,4 @@
 CLI tool for cryptographic inventory and post-quantum readiness assessment.
 """
 
-__version__ = "2.8.0"
+__version__ = "3.0.0"
