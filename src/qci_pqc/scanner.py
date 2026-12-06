@@ -212,7 +212,7 @@ PATTERNS = [
     (r"createCipheriv\s*\(\s*[\"']chacha20-poly1305", "ChaCha20-Poly1305", QuantumStatus.SAFE_SYMMETRIC, False, "cipher"),
     (r"createHmac\s*\(\s*[\"']sha256", "HMAC", QuantumStatus.SAFE_SYMMETRIC, False, "mac"),
     (r"pbkdf2Sync\s*\(", "PBKDF2", QuantumStatus.SAFE_SYMMETRIC, False, "kdf"),
-    (r"node:crypto", "Node-crypto", QuantumStatus.VULNERABLE, False, "dependency"),
+    
 
     (r"createCipheriv\s*\(\s*[\"']des-ede3", "3DES", QuantumStatus.WEAK, True, "cipher"),
     (r"createCipheriv\s*\(\s*[\"'](?:aes-256-cbc|aes-128-gcm)", "AES", QuantumStatus.SAFE_SYMMETRIC, False, "cipher"),
@@ -351,7 +351,7 @@ PATTERNS = [
     # Java security properties
     (r"jdk\.tls\.disabledAlgorithms|jdk\.certpath\.disabledAlgorithms", "Java-TLS-Policy", QuantumStatus.UNKNOWN, False, "config"),
     # Dependency hints
-    (r"liboqs|oqs-python|bouncycastle.*pqc|circl", "PQC-Dependency", QuantumStatus.PQC, False, "dependency"),
+    
 ]
 
 

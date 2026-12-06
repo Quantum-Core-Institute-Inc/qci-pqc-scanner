@@ -15,3 +15,7 @@ def test_mldsa_is_not_dsa(tmp_path):
     low = "ml-dsa-87"
     assert "dsa" in low
     assert "mldsa" not in low and "ml-dsa" in low
+
+def test_node_crypto_import_is_not_a_finding(tmp_path):
+    (tmp_path / "a.js").write_text('const c = require("node:crypto");\n')
+    assert not any(h.family == "Node-crypto" for h in scan_path(tmp_path))
