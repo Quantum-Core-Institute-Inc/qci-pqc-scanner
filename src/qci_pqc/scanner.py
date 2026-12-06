@@ -569,7 +569,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
             # TLS as configured: each enabled protocol version and each named cipher suite.
             for hit in tls.hits_in(code_part, path.suffix):
                 yield Finding(
-                    id="QCI-" + hashlib.sha256(f"{hit.family}|{path.name}|{line_no}".encode()).hexdigest()[:12],
+                    id="QCI-" + hashlib.sha256(f"{hit.family}|{path.relative_to(root).as_posix()}|{line_no}".encode()).hexdigest()[:12],
                     evidence_path=str(path.relative_to(root)),
                     evidence_line=line_no,
                     evidence_snippet=line.strip()[:200],
@@ -713,7 +713,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
                         param = "SHA-1"
                     param = params.refine(family, param or "", lines, index)
                     yield Finding(
-                        id="QCI-" + hashlib.sha256(f"{family}|{path.name}|{param}".encode()).hexdigest()[:12],
+                        id="QCI-" + hashlib.sha256(f"{family}|{path.relative_to(root).as_posix()}|{line_no}|{param}".encode()).hexdigest()[:12],
                         evidence_path=str(path.relative_to(root)),
                         evidence_line=line_no,
                         evidence_snippet=snippet,

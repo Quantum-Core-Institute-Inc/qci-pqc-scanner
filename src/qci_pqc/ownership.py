@@ -99,6 +99,15 @@ def load_ownership(path: Path, scan_root: Path) -> OwnershipConfig:
     return OwnershipConfig(defaults, applications)
 
 
+def ownership_values(finding: Finding) -> dict[str, str | None]:
+    """Return the three reportable ownership values, with missing values as null."""
+    values = {}
+    for field in OWNERSHIP_FIELDS:
+        value = getattr(finding, field)
+        values[field] = value if isinstance(value, str) and value.strip() else None
+    return values
+
+
 def assign_ownership(findings: list[Finding], edges: list[dict], config: OwnershipConfig) -> None:
     """Apply per-field ownership using the same application boundaries as the report."""
 

@@ -133,3 +133,6 @@ Use a positive whole number followed by `hour`, `day`, `week`, `month`, or `year
 ## Remediation ticket readiness
 
 A weak or vulnerable finding becomes eligible for export to `tickets.json` when its owner, system, and data lifetime are all present. Incomplete findings remain in `findings.json` with `ticket_status: pending` and a `missing_ticket_fields` list. The other states are `ready` and `not_applicable`. With `--tickets --json`, the CLI summary gives the number exported and the number pending.
+
+
+The HTML findings table shows owner, system, lifetime, and ticket readiness. Its ownership fields show the metadata source on hover. The CycloneDX CBOM adds `qci:ticketStatus` and a comma-separated `qci:missingTicketFields` to finding components, including library findings. `qci:findingId` matches the finding ID in `findings.json` and the HTML report. The `qci:ownerSource`, `qci:systemSource`, and `qci:dataLifetimeSource` properties point to populated values in the metadata file.
