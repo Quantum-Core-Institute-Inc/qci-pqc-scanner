@@ -373,7 +373,7 @@ SKIP_EXTS = {
 
 def _int_constants(lines: list[str]) -> dict[str, str]:
     consts = {}
-    pat = re.compile(r"([A-Z_][A-Z0-9_]*)\s*=\s*(\d{3,5})\b")
+    pat = re.compile(r"([A-Z_][A-Z0-9_]*)\s*=\s*(\d+)\b")
     for line in lines:
         for m in pat.finditer(line):
             consts[m.group(1)] = m.group(2)
@@ -496,7 +496,11 @@ def scan_path(root: Path) -> Iterator[Finding]:
         line_map = None
         if path.suffix.lower() in minified.JS_SUFFIXES and minified.is_minified(path.name, text):
             lines, line_map = minified.expand(text)
-        consts = {**PROJECT_CONSTS, **_string_constants(lines), **_int_constants(lines)}
+        local_integers = _int_constants(lines)
+        # Local integers shadow project strings even when too short to be key sizes.
+        project_strings = {name: value for name, value in PROJECT_CONSTS.items() if name not in local_integers}
+        key_sizes = {name: value for name, value in local_integers.items() if 3 <= len(value) <= 5}
+        consts = {**project_strings, **_string_constants(lines), **key_sizes}
         aliases = _alias_map(lines)
         in_pem = False
         for index, line in enumerate(lines):
@@ -627,9 +631,8 @@ def scan_path(root: Path) -> Iterator[Finding]:
                     if family == "TLS-1.3":
                         param = "TLSv1.3"
                     # Classical parameters from the same line.
-                    ints = _int_constants(lines)
                     expanded = code_part
-                    for name, val in ints.items():
+                    for name, val in key_sizes.items():
                         expanded = re.sub(rf"\b{name}\b", val, expanded)
                     m = re.search(r"(?:key_size|KEY_BITS|keyBits|initialize|bit_length)\s*[=(]\s*(\d{3,5})", expanded)
                     if m and family in {"RSA", "DSA", "ECDSA", "DH", "AES"} and "RS256" not in code_part:
