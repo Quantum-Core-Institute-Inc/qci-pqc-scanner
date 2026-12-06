@@ -7,7 +7,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CycloneDX 1.6](https://img.shields.io/badge/CycloneDX-1.6-green.svg)](https://cyclonedx.org/)
 
-**Version:** 2.4.0
+**Version:** 2.5.0
+
+**2.5.0** improves detection in source, configuration, and certificates. On Benchmark 2.6.8, it detects 371 of 410 findings with zero false positives and detects all 44 PQC findings. See the [2.5.0 release notes](RELEASE-2.5.0.md).
 
 **2.4.0** adds a second corpus. A certificate links to its key and its signature. Twenty files, labeled by hand, not the testbench. 17 of 17, zero false positives. Release notes: [RELEASE-2.4.0.md](RELEASE-2.4.0.md).
 
@@ -377,6 +379,7 @@ This project is an independent implementation.
 
 | Version | Summary |
 |---|---|
+| 2.5.0 | Expanded detection and ticket-ready X.509 evidence. |
 | 2.4.0 | Independent corpus. Second release above 99%. |
 | 2.3.6 | Precision 99.7%. Log lines are not uses. |
 | 2.3.5 | Version bump. |
