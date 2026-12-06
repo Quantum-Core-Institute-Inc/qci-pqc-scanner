@@ -8,7 +8,7 @@ import click
 
 from . import __version__
 from .baseline import diff, load_baseline, save_baseline
-from .cli import scan as scan_cmd
+from .coverage import summary as coverage_summary
 from .policy import evaluate_policy, load_accepted_risks, load_policy
 
 
@@ -31,19 +31,29 @@ def scan(path: Path, out: str, save_baseline: Path, json_out: bool):
     from .report import write_reports
     from .models import Inventory
     from .scoring import compute_readiness
-    from .coverage import summary
     findings = list(scan_path(path))
     out_path = Path(out)
     out_path.mkdir(parents=True, exist_ok=True)
     inv = Inventory(project=path.name, findings=findings, scanners_used=["qci-pattern"])
     inv.readiness_score, inv.priority_findings, inv.readiness_breakdown = compute_readiness(findings)
-    inv.scan_coverage = summary()
+    inv.scan_coverage = coverage_summary()
     write_reports(inv, out_path)
-    click.echo(f"Findings: {len(findings)}")
-    click.echo(f"Reports written to {out_path}/")
     if save_baseline:
         write_baseline(findings, save_baseline)
-        click.echo(f"Baseline saved to {save_baseline}")
+    if json_out:
+        click.echo(json.dumps({
+            "project": inv.project,
+            "findings": len(findings),
+            "readiness_score": inv.readiness_score,
+            "output_directory": str(out_path),
+            "baseline": str(save_baseline) if save_baseline else None,
+            "scan_coverage": inv.scan_coverage,
+        }, indent=2))
+    else:
+        click.echo(f"Findings: {len(findings)}")
+        click.echo(f"Reports written to {out_path}/")
+        if save_baseline:
+            click.echo(f"Baseline saved to {save_baseline}")
 
 
 @pql.command("diff")
@@ -81,7 +91,12 @@ def gate(path: Path, policy: Path, accepted_risks: Path):
     click.echo(f"Waived: {len(result['waived'])}")
     for v in result["violations"]:
         click.echo(f"  {v['family']} {v['path']}:{v['line']}")
-    sys.exit(0 if result["passed"] else 1)
+    coverage = coverage_summary()
+    if coverage["partial"]:
+        click.echo(f"Incomplete scan: {len(coverage['skipped'])} skipped", err=True)
+        for item in coverage["skipped"]:
+            click.echo(f"  {item}", err=True)
+    sys.exit(0 if result["passed"] and not coverage["partial"] else 1)
 
 
 if __name__ == "__main__":
