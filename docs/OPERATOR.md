@@ -127,4 +127,4 @@ The existing flat file remains supported, including legacy lifetime strings such
 }
 ```
 
-Use a positive whole number followed by `hour`, `day`, `week`, `month`, or `year` (singular or plural) for structured lifetimes. Omit unavailable values or set them to `null`. A scan validates application paths and values, then applies the scan-wide defaults. Per-application assignment is a separate change.
+Use a positive whole number followed by `hour`, `day`, `week`, `month`, or `year` (singular or plural) for structured lifetimes. An application entry applies to findings whose `app_path` matches its directory exactly. Each omitted or `null` field falls back to its scan-wide default. If neither entry supplies a value, `findings.json` reports the field as `null`. The `ownership_sources` object gives the JSON Pointer to each value in the supplied metadata file, or `null` when it is missing.

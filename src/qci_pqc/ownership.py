@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cache
 import json
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
+
+from .models import Finding
 
 _FIELDS = ("owner", "system", "data_lifetime")
 _SECTIONS = {"defaults", "applications"}
@@ -23,6 +26,7 @@ class Ownership:
 class OwnershipConfig:
     defaults: Ownership
     applications: dict[str, Ownership]
+    default_pointer: str = "/defaults"
 
 
 def _unique_object(items: list[tuple[str, object]]) -> dict:
@@ -78,7 +82,7 @@ def load_ownership(path: Path, scan_root: Path) -> OwnershipConfig:
     if not isinstance(raw, dict):
         raise ValueError("Ownership metadata must be a JSON object")
     if not (_SECTIONS & raw.keys()):
-        return OwnershipConfig(_ownership(raw, "metadata", legacy=True), {})
+        return OwnershipConfig(_ownership(raw, "metadata", legacy=True), {}, default_pointer="")
 
     if unknown := raw.keys() - _SECTIONS:
         raise ValueError(f"Structured metadata accepts only defaults and applications; found {', '.join(sorted(unknown))}")
@@ -93,3 +97,34 @@ def load_ownership(path: Path, scan_root: Path) -> OwnershipConfig:
         _validate_path(name, root)
         applications[name] = _ownership(config, f"applications[{name!r}]")
     return OwnershipConfig(defaults, applications)
+
+
+def assign_ownership(findings: list[Finding], edges: list[dict], config: OwnershipConfig) -> None:
+    """Apply per-field ownership using the same application boundaries as the report."""
+
+    @cache
+    def for_application(app_path: str) -> dict[str, tuple[str, str]]:
+        values = {}
+        app = config.applications.get(app_path)
+        # JSON Pointer uses escaped tokens, so a directory containing "/" or "~"
+        # remains one application key.
+        app_token = app_path.replace("~", "~0").replace("/", "~1")
+        for name in _FIELDS:
+            if app is not None and (value := getattr(app, name)):
+                values[name] = (value, f"/applications/{app_token}/{name}")
+            elif value := getattr(config.defaults, name):
+                values[name] = (value, f"{config.default_pointer}/{name}")
+        return values
+
+    for finding, edge in zip(findings, edges, strict=True):
+        values = for_application(edge["app_path"])
+        for name in _FIELDS:
+            value, source = values.get(name, ("", ""))
+            setattr(finding, name, value)
+            if source:
+                finding.ownership_sources[name] = source
+            else:
+                finding.ownership_sources.pop(name, None)
+        finding.notes = (finding.notes + " | " if finding.notes else "") + (
+            f"owner={finding.owner} system={finding.system} lifetime={finding.data_lifetime}"
+        )

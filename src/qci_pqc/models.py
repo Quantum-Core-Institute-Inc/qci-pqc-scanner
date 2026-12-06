@@ -68,6 +68,7 @@ class Finding:
     owner: str = ""
     system: str = ""
     data_lifetime: str = ""
+    ownership_sources: dict[str, str] = field(default_factory=dict)
 
     @property
     def lifetime(self) -> str:

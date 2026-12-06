@@ -8,7 +8,7 @@ import click
 
 from . import __version__
 from .models import Inventory
-from .ownership import load_ownership
+from .ownership import assign_ownership, load_ownership
 from .report import write_reports
 from .adapters import get_adapter
 from .dedupe import deduplicate
@@ -78,11 +78,6 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
             ownership = load_ownership(metadata, path)
         except (OSError, ValueError) as exc:
             raise click.BadParameter(str(exc), param_hint="--metadata") from exc
-        if ownership.applications:
-            click.echo(
-                "Application ownership entries were validated. This scan applies scan-wide defaults only.",
-                err=True,
-            )
 
     adapters = [a.strip() for a in adapter.split(",") if a.strip()]
     status(f"Scanning {path} with adapter(s): {', '.join(adapters)} ...")
@@ -173,15 +168,9 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
         write_baseline(all_findings, save_baseline)
         status(f"Baseline saved to {save_baseline}")
 
+    edges = link(all_findings, path)
     if ownership is not None:
-        defaults = ownership.defaults
-        for f in all_findings:
-            f.owner = defaults.owner
-            f.system = defaults.system
-            f.data_lifetime = defaults.data_lifetime
-            f.notes = (f.notes + " | " if f.notes else "") + (
-                f"owner={f.owner} system={f.system} lifetime={f.data_lifetime}"
-            )
+        assign_ownership(all_findings, edges, ownership)
 
     inv = Inventory(
         project=path.name,
@@ -207,7 +196,7 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
         acc = load_accepted_risks(accepted_risks)
         inv.policy_result = evaluate_policy(all_findings, pol, acc)
 
-    write_reports(inv, out_path, scan_root=path)
+    write_reports(inv, out_path, edges=edges)
     status(f"Dependency graph: {len(inv.findings)} edges")
 
     # Extra compliance artifacts
@@ -215,11 +204,19 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
         {
             "id": f.id, "family": f.family, "status": f.quantum_status.value,
             "path": f.evidence_path, "line": f.evidence_line,
+            "app_path": edge["app_path"],
+            "owner": f.owner or None,
+            "system": f.system or None,
+            "data_lifetime": f.data_lifetime or None,
+            "ownership_sources": {
+                field: f.ownership_sources.get(field)
+                for field in ("owner", "system", "data_lifetime")
+            },
             "priority": getattr(f, "priority_score", 0),
             "recommendation": getattr(f, "recommendation", ""),
             "timeline": getattr(f, "timeline_flags", []),
         }
-        for f in all_findings
+        for f, edge in zip(all_findings, edges, strict=True)
     ]
     (out_path / "findings.json").write_text(json.dumps(findings_export, indent=2))
 
