@@ -114,14 +114,14 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
     status(f"Source findings: {parts['source']['count']}")
     status(f"Artifact findings: {parts['artifact']['count']} ({parts['artifact']['with_parameter']} with a parameter)")
     status(f"Not blended: {len(all_findings)}")
-    edges = link(all_findings, path)
     out_path = Path(out)
     out_path.mkdir(parents=True, exist_ok=True)
-    (out_path / "graph.json").write_text(json.dumps(edges, indent=2) + "\n")
-    status(f"Dependency graph: {len(edges)} edges")
 
     # Calibration-only mode: print metrics and exit
     if calibrate:
+        edges = link(all_findings, path)
+        (out_path / "graph.json").write_text(json.dumps(edges, indent=2) + "\n")
+        status(f"Dependency graph: {len(edges)} edges")
         metrics = run_calibrate(path)
         if json_out:
             click.echo(json.dumps(metrics, indent=2))
@@ -193,7 +193,8 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
         acc = load_accepted_risks(accepted_risks)
         inv.policy_result = evaluate_policy(all_findings, pol, acc)
 
-    write_reports(inv, out_path)
+    write_reports(inv, out_path, scan_root=path)
+    status(f"Dependency graph: {len(inv.findings)} edges")
 
     # Extra compliance artifacts
     findings_export = [
