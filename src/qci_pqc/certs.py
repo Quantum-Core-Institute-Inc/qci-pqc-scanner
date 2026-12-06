@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from .coverage import skip, used
+from .coverage import excluded, inspected, skip, used
 from .models import CertificateEvidence, Finding, QuantumStatus
 
 try:
@@ -50,7 +50,11 @@ def inspect_k8s_tls(path: Path, root: Path) -> list[Finding]:
     if b"BEGIN CERTIFICATE" not in pem:
         return []
     rel = str(path.relative_to(root))
-    return _parse_certs(pem, rel) if HAS_CRYPTO else []
+    if not HAS_CRYPTO:
+        excluded("certificates_keys", rel, "cryptography not installed; embedded certificate not parsed")
+        return []
+    inspected("certificates_keys", rel)
+    return _parse_certs(pem, rel)
 
 
 def inspect_pem(path: Path, root: Path, *, binary: bool = False) -> list[Finding]:
@@ -61,7 +65,7 @@ def inspect_pem(path: Path, root: Path, *, binary: bool = False) -> list[Finding
         data = path.read_bytes()
     except OSError:
         if binary or path.suffix.lower() == ".der":
-            skip(rel, "certificate file could not be read")
+            skip(rel, "certificate file could not be read", layer="certificates_keys")
         return findings
 
     suffix = path.suffix.lower()
@@ -71,9 +75,10 @@ def inspect_pem(path: Path, root: Path, *, binary: bool = False) -> list[Finding
     if binary or (der_candidate and not pem_cert):
         return _parse_der_cert(data, rel)
 
+    inspected("certificates_keys", rel)
     text = data.decode("utf-8", errors="ignore")
     if not HAS_CRYPTO and "BEGIN CERTIFICATE" in text:
-        skip(rel, "cryptography not installed; certificate not parsed")
+        skip(rel, "cryptography not installed; certificate not parsed", layer="certificates_keys")
 
     if HAS_CRYPTO and pem_cert:
         findings.extend(_parse_certs(data, rel))
@@ -94,13 +99,14 @@ def inspect_pem(path: Path, root: Path, *, binary: bool = False) -> list[Finding
 
 def _parse_der_cert(data: bytes, rel: str) -> list[Finding]:
     if not HAS_CRYPTO:
-        skip(rel, "cryptography not installed; DER certificate not parsed")
+        skip(rel, "cryptography not installed; DER certificate not parsed", layer="certificates_keys")
         return []
     try:
         findings = _from_cert(x509.load_der_x509_certificate(data), rel)
     except ValueError:
-        skip(rel, "invalid or unsupported DER certificate")
+        skip(rel, "invalid or unsupported DER certificate", layer="certificates_keys")
         return []
+    inspected("certificates_keys", rel)
     used("x509")
     return findings
 
@@ -116,6 +122,7 @@ def _parse_certs(data: bytes, rel: str) -> list[Finding]:
             cert = x509.load_pem_x509_certificate(data)
             findings.extend(_from_cert(cert, rel))
         except Exception:
+            excluded("certificates_keys", rel, "PEM recognized but X.509 fields could not be parsed")
             findings.append(_basic_cert(rel))
     return findings
 

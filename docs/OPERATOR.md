@@ -86,6 +86,12 @@ A high source score says nothing about the JAR. A high artifact score says nothi
 
 The product is a crypto inventory. `cbom.json` is a CycloneDX file. It is not a complete bill of materials: it does not say what breaks when you change an algorithm.
 
+## Scan visibility
+
+The HTML report and `scan-coverage.json` include a **Scan visibility** section. In CycloneDX, decode the JSON string in the metadata property `qci:scanVisibility` for the same data. Each layer reports its status and the number of inputs inspected. **Inspected** means the scanner reviewed inputs within its supported scope. **Partially inspected** means it also recorded exclusions or unresolved settings. **Skipped** means the scan recorded an exclusion or did not run an optional adapter. **Unavailable** means there was no applicable input or collector.
+
+Infrastructure entries cite a finding ID, its checked-in path and line, and the source location of a policy value where one was resolved. Exclusions cite the affected path or adapter and the reason. Supplied dependency SBOMs appear with their application scopes. For this file scanner, deployed configuration, live endpoint negotiation, KMS/HSM state, and live identity policy remain unavailable.
+
 ## Dependency graph
 
 The dependency graph in `report.html` previews the rows in `graph.json`. Each finding is grouped under the nearest ancestor directory containing a supported package or build manifest. Nested applications use their scan-relative path as the label, so similarly named packages have distinct labels.

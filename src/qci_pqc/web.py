@@ -8,6 +8,7 @@ from urllib.parse import parse_qs
 
 from . import __version__
 from .adapters import get_adapter
+from .coverage import inspected, reset as reset_coverage, skip, summary as coverage_summary
 from .dedupe import deduplicate
 from .enrich import enrich_findings
 from .models import Inventory
@@ -56,19 +57,28 @@ def run_scan(path: Path, adapter: str, out: Path) -> Inventory:
     adapters = [a.strip() for a in adapter.split(",") if a.strip()]
     findings = []
     used = []
+    unavailable = []
+    reset_coverage()
     for name in adapters:
         scanner = get_adapter(name)
         if not scanner.available():
+            unavailable.append(name)
             continue
         findings.extend(scanner.scan(path))
         used.append(scanner.name)
+    external = [name for name in used if name != "qci-pattern"]
     if not findings:
         scanner = get_adapter("internal")
         findings = scanner.scan(path)
         used = [scanner.name]
+    for name in unavailable:
+        skip(name, "adapter not available", layer="external_adapters")
+    for name in external:
+        inspected("external_adapters", name)
     findings = deduplicate(findings)
     findings = enrich_findings(findings)
     inv = Inventory(project=path.name, scanners_used=used, findings=findings)
+    inv.scan_coverage = coverage_summary()
     inv.coverage = score_scanner(findings)
     inv.readiness_score, inv.priority_findings, inv.readiness_breakdown = compute_readiness(findings)
     out.mkdir(parents=True, exist_ok=True)

@@ -11,7 +11,7 @@ from hcl2.rules.base import AttributeRule, BlockRule
 from hcl2.utils import SerializationOptions
 from lark.exceptions import LarkError
 
-from .coverage import skip, used
+from .coverage import inspected, skip, used
 from .models import Finding, QuantumStatus, TlsPolicyEvidence
 
 _OPTIONS = SerializationOptions(with_comments=False)
@@ -122,7 +122,7 @@ def inspect_kms(root: Path, files: dict[Path, str]) -> Iterator[Finding]:
         ]
         if unsupported:
             for path in unsupported:
-                skip(str(path.relative_to(root)), "Terraform JSON or override file prevents static KMS resolution")
+                skip(str(path.relative_to(root)), "Terraform JSON or override file prevents static KMS resolution", layer="infrastructure")
             continue
 
         providers: dict[str, list[str]] = defaultdict(list)
@@ -131,8 +131,9 @@ def inspect_kms(root: Path, files: dict[Path, str]) -> Iterator[Finding]:
             try:
                 blocks = list(_read_blocks(path, files[path], _KMS_BLOCKS))
             except (LarkError, RuntimeError):
-                skip(str(path.relative_to(root)), "Terraform file could not be parsed for KMS inventory")
+                skip(str(path.relative_to(root)), "Terraform file could not be parsed for KMS inventory", layer="infrastructure")
                 break
+            inspected("infrastructure", path.relative_to(root).as_posix())
             for labels, block in blocks:
                 if labels[0] == "provider":
                     alias = _literal(block.value("alias"))
@@ -223,15 +224,16 @@ def inspect_listeners(root: Path, files: dict[Path, str]) -> Iterator[Finding]:
         for path in paths:
             name = path.name.lower()
             if name.endswith((".tf.json", "_override.tf")) or name == "override.tf":
-                skip(path.relative_to(root).as_posix(), "Terraform JSON or override file can affect listener TLS policy")
+                skip(path.relative_to(root).as_posix(), "Terraform JSON or override file can affect listener TLS policy", layer="infrastructure")
                 uncertain_module = True
                 continue
             try:
                 blocks = list(_read_blocks(path, files[path], _LISTENER_BLOCKS))
             except (LarkError, RuntimeError):
-                skip(path.relative_to(root).as_posix(), "Terraform file could not be parsed for listener TLS policy")
+                skip(path.relative_to(root).as_posix(), "Terraform file could not be parsed for listener TLS policy", layer="infrastructure")
                 uncertain_module = True
                 continue
+            inspected("infrastructure", path.relative_to(root).as_posix())
             for labels, block in blocks:
                 if labels == ["locals"]:
                     for name in block.attributes:

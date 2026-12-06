@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .coverage import inspected
 from .models import Finding, QuantumStatus
 
 # pattern, canonical name, purl type, min pqc version or None
@@ -62,6 +63,7 @@ def scan_dependencies(root: Path) -> list[Finding]:
         except Exception:
             continue
         rel = str(path.relative_to(root))
+        inspected("dependencies", rel)
         for pat, name, eco, _pqc in LIBS:
             for m in re.finditer(pat, text, re.I):
                 ver = _ver(m)

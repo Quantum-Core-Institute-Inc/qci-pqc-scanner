@@ -21,7 +21,7 @@ from . import classfile
 from . import native
 from .image_dpkg import OPENSSL_ABI, elf_identity, openssl_image_evidence
 from .certs import DER_CERT_SUFFIXES, inspect_pem
-from .coverage import is_binary,  skip, used
+from .coverage import excluded, inspected, is_binary, skip, used
 
 MAX_ARCHIVE_BYTES = 50_000_000
 MAX_ARCHIVE_FILES = 2000
@@ -500,19 +500,21 @@ def scan_artifacts(root: Path) -> list[Finding]:
             if path.suffix.lower() not in DER_CERT_SUFFIXES and is_binary(path):
                 # An ELF file is read for what it imports and links; anything else falls back to
                 # long algorithm names among its printable strings.
+                inspected("artifacts", path.relative_to(root).as_posix())
                 elf = elf_findings(path, root)
                 if elf is None:
                     findings.extend(scan_binary_strings(path, root))
                 else:
                     findings.extend(elf)
                     if not elf:
-                        skip(str(path.relative_to(root)), "binary: no symbol evidence")
+                        skip(str(path.relative_to(root)), "binary: no symbol evidence", layer="artifacts")
             continue
         rel = str(path.relative_to(root))
         try:
             if path.suffix.lower() in {".elf", ".bin", ".exe", ".dll"}:
                 try:
                     blob = path.read_bytes()
+                    inspected("artifacts", rel)
                 except Exception:
                     blob = b""
                 libs = _elf_needed(blob) if blob[:4] == b"\x7fELF" else (_pe_imports(blob) if blob[:2] == b"MZ" else [])
@@ -523,6 +525,7 @@ def scan_artifacts(root: Path) -> list[Finding]:
                         found.evidence_snippet = f"{path.name} needs {lib}"
                         findings.append(found)
             if path.name.lower().endswith(NATIVE) or ".so." in path.name.lower() or ".dll." in path.name.lower():
+                inspected("artifacts", rel)
                 lib = _native(path.name)
                 if lib:
                     lib.evidence_path = rel
@@ -531,17 +534,18 @@ def scan_artifacts(root: Path) -> list[Finding]:
                 continue
             if path.suffix.lower() in {".jar", ".war", ".ear", ".whl"}:
                 if not zipfile.is_zipfile(path):
-                    skip(rel, "truncated archive")
+                    skip(rel, "truncated archive", layer="artifacts")
                     continue
                 with zipfile.ZipFile(path) as zf:
                     all_names = zf.namelist()
                     if len(all_names) > MAX_ARCHIVE_FILES:
-                        skip(rel, 'archive over 2000 files')
+                        skip(rel, 'archive over 2000 files', layer="artifacts")
                         continue
                     names = all_names
                     if sum(i.file_size for i in zf.infolist()) > MAX_ARCHIVE_BYTES or any(i.file_size > MAX_ARCHIVE_BYTES for i in zf.infolist()):
-                        skip(rel, 'archive over 50 MB')
+                        skip(rel, 'archive over 50 MB', layer="artifacts")
                         continue
+                    inspected("artifacts", rel)
                     for name in names:
                         if name.endswith(".class"):
                             findings.extend(_findings(zf.read(name), rel, jar=path.name))
@@ -553,7 +557,7 @@ def scan_artifacts(root: Path) -> list[Finding]:
                                         if inner_name.endswith(".class"):
                                             findings.extend(_findings(inner.read(inner_name), rel, jar=f"{path.name}!{Path(name).name}"))
                             except Exception:
-                                skip(f"{rel}!{name}", "corrupt nested archive")
+                                skip(f"{rel}!{name}", "corrupt nested archive", layer="artifacts")
                         elif not name.lower().endswith(".txt") and (name.lower().endswith(NATIVE) or ".so." in name.lower() or ".dll." in name.lower()):
                             lib = _native(name)
                             if lib:
@@ -570,7 +574,9 @@ def scan_artifacts(root: Path) -> list[Finding]:
                                     f.notes = (f.notes + f" Manifest {ver}.").strip()
                 continue
             findings.extend(_findings(path.read_bytes(), rel))
+            inspected("artifacts", rel)
         except Exception:
+            excluded("artifacts", rel, "Artifact could not be inspected")
             continue
     return findings
 
@@ -684,7 +690,7 @@ def scan_images(root: Path) -> list[Finding]:
                 dest = Path(tmp)
                 with tarfile.open(path) as tf:
                     if sum(m.size for m in tf.getmembers()) > MAX_ARCHIVE_BYTES or any(m.size > MAX_ARCHIVE_BYTES for m in tf.getmembers()):
-                        skip(str(path.relative_to(root)), "archive over 50 MB")
+                        skip(str(path.relative_to(root)), "archive over 50 MB", layer="artifacts")
                         continue
                     tf.extractall(dest, filter=_image_filter)
                 # Docker save: layers are nested tars.
@@ -693,8 +699,10 @@ def scan_images(root: Path) -> list[Finding]:
                     with tarfile.open(layer) as inner:
                         inner.extractall(dest / "layers", filter="data")
                 flat = not layers and not any((dest / name).exists() for name in ("manifest.json", "oci-layout"))
-                findings.extend(_scan_tree(dest, path.relative_to(root).as_posix(), flat_image=flat))
+                rel = path.relative_to(root).as_posix()
+                findings.extend(_scan_tree(dest, rel, flat_image=flat))
+                inspected("artifacts", rel)
         except Exception:
-            skip(str(path.relative_to(root)), "corrupt archive")
+            skip(str(path.relative_to(root)), "corrupt archive", layer="artifacts")
             continue
     return findings
