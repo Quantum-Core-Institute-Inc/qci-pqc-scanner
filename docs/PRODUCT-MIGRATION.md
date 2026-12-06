@@ -1,5 +1,7 @@
 # Product migration guide
 
+> **Historical reference.** This page applies to upgrades to version 2.3.3. See the [current Operator & Auditor Guide](OPERATOR.md#install-and-run-a-scan) for the released scanner and the [README](../README.md#version-history) for version history.
+
 How to move from an earlier release of QCI Crypto Inventory to 2.3.3. This is not the algorithm migration. That is in [NIST-PQC-Migration-Guide.md](NIST-PQC-Migration-Guide.md).
 
 ## What still works

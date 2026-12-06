@@ -55,16 +55,17 @@ It is designed to support NIST IR 8547 transition planning and FIPS 203/204/205 
 
 ## Quick start
 
+With Python 3.10 or later, download the wheel and `SHA256SUMS` from the [latest GitHub release](https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner/releases/latest). [Verify the wheel checksum](docs/OPERATOR.md#1-download-and-verify-the-wheel), then run the following in the folder where you saved it. The example uses the v3.0.0 wheel.
+
 ```bash
-# Install
-pip install -e .
-
-# Scan
-qci-pqc scan /path/to/repo --out reports
-
-# Open the report
-open reports/report.html
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install "./qci_pqc_scan-3.0.0-py3-none-any.whl[x509]"
+qci-pqc --version
+qci-pqc scan "/path/to/your/project" --out "./qci-scan-results"
 ```
+
+Open `qci-scan-results/report.html` in your browser. See the [Operator & Auditor Guide](docs/OPERATOR.md#install-and-run-a-scan) for Windows PowerShell commands, certificate support, and how to read skipped-input notices.
 
 ### Docker
 
@@ -89,25 +90,6 @@ docker run --rm -v $(pwd):/work qci-pqc-scan scan /work --out /work/reports
 | **Calibration** | Measured precision/recall on the golden corpus |
 | **Reproducible evidence** | `--reproducible` mode with stable IDs and ruleset hash |
 | **Compliance workflow** | Baselines, ignore lists, ticket export, evidence manifest |
-
----
-
-## Installation
-
-**Requirements:** Python 3.10+
-
-```bash
-git clone https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner.git
-cd qci-pqc-scanner
-pip install -e ".[dev]"   # includes pytest
-```
-
-Optional external scanners (adapters fall back gracefully if missing):
-
-```bash
-pip install semgrep          # Semgrep adapter
-# cryptoscan binary or npx for qscan
-```
 
 ---
 
@@ -359,7 +341,7 @@ Also TLS and SSH configuration signals.
 
 | Document | Contents |
 |----------|----------|
-| [docs/OPERATOR.md](docs/OPERATOR.md) | Operator & auditor guide, offline use, evidence handling |
+| [docs/OPERATOR.md](docs/OPERATOR.md) | Installation, first scan, output interpretation, and audit evidence |
 | [docs/LIMITATIONS.md](docs/LIMITATIONS.md) | Scope, out-of-scope items, accuracy bounds |
 | [docs/NIST-PQC-Migration-Guide.md](docs/NIST-PQC-Migration-Guide.md) | Phased migration aligned with IR 8547 |
 | [docs/ML-DSA.md](docs/ML-DSA.md) | ML-DSA (FIPS 204) reference |
@@ -370,8 +352,13 @@ Also TLS and SSH configuration signals.
 
 CI must pass before merge to `main`. See [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md).
 
+For an editable checkout, clone the repository and install the development and certificate extras:
 
 ```bash
+git clone https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner.git
+cd qci-pqc-scanner
+python -m pip install -e ".[dev,x509]"
+
 # Run tests
 PYTHONPATH=src python -m pytest tests/ -q
 

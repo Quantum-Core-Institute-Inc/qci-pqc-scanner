@@ -1,13 +1,61 @@
 # Operator & Auditor Guide
 
-## Running a scan (offline)
+## Install and run a scan
+
+Use Python 3.10 or later. The examples use v3.0.0 and run from the folder containing the downloaded wheel. Substitute the exact filename if you choose a different release. Keep the results folder outside the project you scan so later scans do not include their own reports.
+
+### 1. Download and verify the wheel
+
+From [GitHub Releases](https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner/releases/latest), download the `.whl` and `SHA256SUMS` from the same release. Compute the wheel's SHA-256 hash and compare it to the line for that exact filename in `SHA256SUMS`. Install the wheel once the hashes match.
+
+On macOS:
 
 ```bash
-qci-pqc scan /path/to/repo --out reports
+shasum -a 256 qci_pqc_scan-3.0.0-py3-none-any.whl
 ```
 
-No network access is required for the internal adapter.  
-Semgrep / cryptoscan / qscan adapters need their binaries present locally.
+On Linux:
+
+```bash
+sha256sum qci_pqc_scan-3.0.0-py3-none-any.whl
+```
+
+On Windows PowerShell:
+
+```powershell
+Get-FileHash .\qci_pqc_scan-3.0.0-py3-none-any.whl -Algorithm SHA256
+```
+
+### 2. Install and scan
+
+The `[x509]` extra enables structured X.509 certificate and key inspection. You can omit it if you only need the base installation. Pip needs access to dependencies during installation unless you already have them locally. After installation the internal scanner runs offline and reads the target files without executing them.
+
+**macOS or Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install "./qci_pqc_scan-3.0.0-py3-none-any.whl[x509]"
+qci-pqc --version
+qci-pqc scan "/path/to/your/project" --out "./qci-scan-results"
+```
+
+**Windows PowerShell**
+
+```powershell
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install ".\qci_pqc_scan-3.0.0-py3-none-any.whl[x509]"
+.\.venv\Scripts\qci-pqc.exe --version
+.\.venv\Scripts\qci-pqc.exe scan "C:\path\to\your\project" --out ".\qci-scan-results"
+```
+
+Replace the project path with the directory you want to inspect. The internal adapter is the default. Semgrep, cryptoscan, and qscan require their own locally installed tools if you choose to use them.
+
+### 3. Review the results
+
+Open `qci-scan-results/report.html` in your browser. Start with **Scan visibility** to see which layers and inputs the scanner could inspect. Then review the findings and their evidence locations.
+
+If the command prints `Incomplete scan`, reports can still be available and the exit status is nonzero. Review the exclusions and reasons in `scan-coverage.json`. An incomplete scan describes coverage gaps. Policy gates can also return a nonzero status, with a separate message.
 
 ## Outputs
 
@@ -15,6 +63,7 @@ Semgrep / cryptoscan / qscan adapters need their binaries present locally.
 |------|---------|
 | `report.html` | Human-readable readiness report |
 | `cbom.json` | CycloneDX 1.6 CBOM |
+| `scan-coverage.json` | Inspected layers, exclusions, and unresolved infrastructure settings |
 | `results.sarif` | SARIF for CI / code scanning |
 | `findings.json` | Structured findings |
 | `evidence-manifest.json` | SHA-256 hashes for audit evidence |
