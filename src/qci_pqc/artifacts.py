@@ -17,6 +17,7 @@ from pathlib import Path
 from .models import Finding, QuantumStatus
 from . import classfile
 from . import native
+from .certs import DER_CERT_SUFFIXES, inspect_pem
 from .coverage import is_binary,  skip, used
 
 MAX_ARCHIVE_BYTES = 50_000_000
@@ -453,7 +454,7 @@ def scan_artifacts(root: Path) -> list[Finding]:
         if not path.is_file():
             continue
         if path.suffix.lower() not in ARTIFACT_SUFFIXES and not is_native and not is_elf:
-            if is_binary(path):
+            if path.suffix.lower() not in DER_CERT_SUFFIXES and is_binary(path):
                 # An ELF file is read for what it imports and links; anything else falls back to
                 # long algorithm names among its printable strings.
                 elf = elf_findings(path, root)
@@ -535,15 +536,15 @@ IMAGE_SUFFIXES = {".tar", ".tgz"}
 
 def _scan_tree(root: Path, label: str) -> list[Finding]:
     """Certs, configs, and class files inside an extracted image."""
-    from .certs import inspect_pem
     out = []
     for path in root.rglob("*"):
         if not path.is_file():
             continue
         rel = f"{label}:{path.relative_to(root)}"
-        if path.suffix.lower() in {".pem", ".crt", ".cer"} or "BEGIN" in path.read_bytes()[:40].decode("latin-1", errors="ignore"):
+        suffix = path.suffix.lower()
+        if suffix in DER_CERT_SUFFIXES | {".pem"} or "BEGIN" in path.read_bytes()[:40].decode("latin-1", errors="ignore"):
             try:
-                for f in inspect_pem(path, root):
+                for f in inspect_pem(path, root, binary=suffix in DER_CERT_SUFFIXES and is_binary(path)):
                     f.evidence_path = rel
                     f.source_scanner = "qci-artifact"
                     f.notes = (f.notes or "") + f" From image {label}."

@@ -12,7 +12,7 @@ from . import params
 from . import tls
 from . import minified
 from .models import Finding, QuantumStatus
-from .certs import inspect_pem, inspect_k8s_tls
+from .certs import DER_CERT_SUFFIXES, inspect_k8s_tls, inspect_pem
 from .coverage import reset, saw_file, skip, used, summary, is_binary
 from .deps import scan_dependencies
 from .artifacts import ARTIFACT_SUFFIXES, scan_artifacts, scan_images, is_elf
@@ -475,7 +475,12 @@ def scan_path(root: Path) -> Iterator[Finding]:
         if is_binary(path):
             # An ELF binary is read by the artifact pass (imports, strings, Go functions), so it is
             # not a skipped file. Other binaries are still listed as not read.
-            if not is_elf(path):
+            if path.suffix.lower() in DER_CERT_SUFFIXES:
+                for extra in inspect_pem(path, root, binary=True):
+                    finding_id += 1
+                    extra.id = f"QCI-{finding_id:04d}"
+                    yield extra
+            elif not is_elf(path):
                 skip(str(path.relative_to(root)), "binary")
             continue
         try:
