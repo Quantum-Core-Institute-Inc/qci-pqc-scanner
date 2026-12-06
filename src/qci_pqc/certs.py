@@ -191,7 +191,10 @@ def _from_cert(cert, rel: str) -> list[Finding]:
         key_alg = "ECDSA"
     elif "dsa" in low and "ecdsa" not in low:
         key_alg = "DSA"
-    if key_alg and key_alg != family:
+    # Only when the public key is post-quantum and the signature is classical.
+    # A classical certificate already reports its key. Emitting it again is a false positive.
+    pqc_key = family in {"ML-DSA", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87", "SLH-DSA", "FN-DSA", "LMS", "XMSS"}
+    if key_alg and pqc_key and key_alg != family:
         out.append(Finding(
             id=f"CERTSIGKEY-{rel}",
             evidence_path=rel,
