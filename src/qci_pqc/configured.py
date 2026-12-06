@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from .models import Finding, QuantumStatus
-from .source_text import blank_non_code
+from .source_text import blank_non_code, go_import_aliases
 
 _TLS_GROUPS = {
     "X25519": ("X25519", "kex", QuantumStatus.VULNERABLE),
@@ -16,8 +16,6 @@ _TLS_GROUPS = {
 }
 _OPENSSL_ALIASES = {"SECP384R1": "P-384"}
 _GO_GROUPS = {family: name for name, (family, _, _) in _TLS_GROUPS.items()}
-_GO_IMPORT = re.compile(r"(?m)^[ \t]*(?P<keyword>import)\s*(?:\((?P<block>[^)]*)\)|(?P<single>[^\n;]+))")
-_GO_TLS_IMPORT = re.compile(r"""(?m)^[ \t]*(?:([A-Za-z_]\w*)[ \t]+)?(["`])crypto/tls\2[ \t]*;?[ \t]*$""")
 _OPENSSL_GROUPS = re.compile(r"^\s*(?:Groups|Curves)\s*=\s*(.+)", re.I)
 _SSH_CIPHERS = re.compile(r"^\s*Ciphers(?:\s*=\s*|\s+)(.+)", re.I)
 _SSH_AES_CBC = re.compile(r"aes(128|192|256)-cbc", re.I)
@@ -69,16 +67,8 @@ def _signing_curves(lines: list[str]) -> Iterator[tuple[int, str]]:
 def _go_curve_preferences(text: str) -> Iterator[tuple[int, str]]:
     if "CurvePreferences" not in text or "crypto/tls" not in text:
         return
-    source = blank_non_code(text, comments_only=True)
     code = blank_non_code(text)
-    aliases = set()
-    for declaration in _GO_IMPORT.finditer(source):
-        if code[declaration.start("keyword")] == " ":
-            continue
-        imports = declaration["single"] or declaration["block"] or ""
-        aliases.update(match[1] or "tls" for match in _GO_TLS_IMPORT.finditer(imports))
-    aliases.discard("_")
-    for alias in sorted(aliases):
+    for alias in sorted(go_import_aliases(text, code, "crypto/tls")):
         selector = rf"{re.escape(alias)}\s*\.\s*"
         config = re.compile(rf"(?<![\w.]){selector}Config\s*\{{")
         field = re.compile(rf"\bCurvePreferences\s*:\s*\[\s*\]\s*{selector}CurveID\s*\{{(?P<groups>[^{{}}]*)\}}|[{{}}]")
