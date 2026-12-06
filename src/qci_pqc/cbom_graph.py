@@ -47,6 +47,14 @@ def add_components_and_links(
         depends_on[app_ref].append(finding_ref)
 
         attribution = row.get("library_attribution") if row else None
+        wrapper = row.get("python_wrapper") if row else None
+        if wrapper:
+            component.setdefault("properties", []).extend([
+                {"name": "qci:implementationPath", "value": wrapper["implementation_path"]},
+                {"name": "qci:implementationLine", "value": str(wrapper["implementation_line"])},
+                {"name": "qci:wrapperFunction", "value": wrapper["function"]},
+                {"name": "qci:wrapperImportLine", "value": str(wrapper["wrapper_import_line"])},
+            ])
         if app_path != "." or attribution:
             component.setdefault("properties", []).append({"name": "qci:applicationRef", "value": app_ref})
         if not attribution:

@@ -57,6 +57,17 @@ class TlsPolicyEvidence:
     targets: tuple[str, ...] = ()
 
 
+@dataclass(frozen=True)
+class PythonWrapperEvidence:
+    implementation_path: str
+    implementation_line: int
+    function: str
+    wrapper_import_line: int
+    package: str
+    api: str
+    provider_import_line: int
+
+
 @dataclass
 class Finding:
     id: str
@@ -88,6 +99,7 @@ class Finding:
     certificate_role: str = ""
     image_library: ImageLibraryEvidence | None = None
     tls_policy: TlsPolicyEvidence | None = None
+    python_wrapper: PythonWrapperEvidence | None = None
     owner: str = ""
     system: str = ""
     data_lifetime: str = ""
