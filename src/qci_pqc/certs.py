@@ -182,7 +182,30 @@ def _from_cert(cert, rel: str) -> list[Finding]:
         notes=f"Certificate signature algorithm {sig_fam}",
         parameter_set=sig_fam,
     )
-    return [key, signature]
+    out = [key, signature]
+    # A signature that names a key algorithm as well as a hash: emit both.
+    key_alg = ""
+    if "rsa" in low:
+        key_alg = "RSA"
+    elif "ecdsa" in low:
+        key_alg = "ECDSA"
+    elif "dsa" in low and "ecdsa" not in low:
+        key_alg = "DSA"
+    if key_alg and key_alg != family:
+        out.append(Finding(
+            id=f"CERTSIGKEY-{rel}",
+            evidence_path=rel,
+            evidence_line=1,
+            evidence_snippet=f"signature key {key_alg}",
+            family=key_alg,
+            quantum_status=QuantumStatus.VULNERABLE,
+            role="sign",
+            source_scanner="qci-x509",
+            confidence=0.9,
+            notes=f"Certificate signature uses {key_alg}",
+            parameter_set=key_alg,
+        ))
+    return out
 
 
 def _basic_cert(rel: str) -> Finding:
