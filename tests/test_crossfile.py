@@ -16,3 +16,24 @@ def test_crossfile_use(tmp_path):
     (tmp_path / "use.py").write_text('import hashlib\ndef f():\n    return hashlib.new(HASH_ALG)\n')
     hits = [h for h in scan_path(tmp_path) if h.family == "SHA-1" and h.evidence_path.endswith("use.py")]
     assert hits
+
+
+def test_local_integer_shadows_cross_file_algorithm_constant(tmp_path):
+    (tmp_path / "Defaults.java").write_text(
+        'class Defaults { static final String DEVICE_LEVEL = "DSA"; }\n'
+    )
+    (tmp_path / "profile.py").write_text(
+        "import os\n"
+        "class PayloadProfile:\n"
+        "    DEVICE_LEVEL = 24\n"
+        "nonce = os.urandom(PayloadProfile.DEVICE_LEVEL)\n"
+    )
+    (tmp_path / "KeyFactory.java").write_text(
+        "class KeyFactory {\n"
+        "    Object key = KeyPairGenerator.getInstance(Defaults.DEVICE_LEVEL);\n"
+        "}\n"
+    )
+
+    dsa_paths = {f.evidence_path for f in scan_path(tmp_path) if f.family == "DSA"}
+    assert "profile.py" not in dsa_paths
+    assert "KeyFactory.java" in dsa_paths
