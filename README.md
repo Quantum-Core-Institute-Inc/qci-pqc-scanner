@@ -7,7 +7,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CycloneDX 1.6](https://img.shields.io/badge/CycloneDX-1.6-green.svg)](https://cyclonedx.org/)
 
-**Version:** 2.6.0
+**Version:** 2.7.0
+
+**2.7.0** adds per-application ownership and data lifetime, with evidence and remediation ticket readiness in the scan reports. See the [2.7.0 release notes](RELEASE-2.7.0.md).
 
 **2.6.0** adds application and library links in the CycloneDX CBOM, version evidence for supported Python dependencies, and OpenSSL package-build evidence for flattened Debian-family image archives. See the [2.6.0 release notes](RELEASE-2.6.0.md).
 
@@ -397,6 +399,7 @@ This project is an independent implementation.
 
 | Version | Summary |
 |---|---|
+| 2.7.0 | Application ownership and remediation ticket readiness. |
 | 2.6.0 | Application and library graph with version evidence. |
 | 2.5.0 | Expanded detection and ticket-ready X.509 evidence. |
 | 2.4.0 | Independent corpus. Second release above 99%. |
