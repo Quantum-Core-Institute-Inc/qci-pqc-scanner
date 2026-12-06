@@ -2,17 +2,24 @@
 
 from pathlib import Path
 
-from .coverage import skip
+from .coverage import skip, used
 from .models import Finding, QuantumStatus
 
 try:
     from cryptography import x509
+    from cryptography.exceptions import UnsupportedAlgorithm
     from cryptography.hazmat.primitives.asymmetric import rsa, ec, ed25519
     HAS_CRYPTO = True
 except ImportError:
     HAS_CRYPTO = False
 
 
+DER_CERT_SUFFIXES = {".der", ".cer", ".crt"}
+_ML_DSA_BY_OID = {
+    "2.16.840.1.101.3.4.3.17": "ML-DSA-44",
+    "2.16.840.1.101.3.4.3.18": "ML-DSA-65",
+    "2.16.840.1.101.3.4.3.19": "ML-DSA-87",
+}
 _NIST_CURVES = {"secp256r1": "P-256", "prime256v1": "P-256", "secp384r1": "P-384", "secp521r1": "P-521"}
 
 
@@ -45,20 +52,29 @@ def inspect_k8s_tls(path: Path, root: Path) -> list[Finding]:
     return _parse_certs(pem, rel) if HAS_CRYPTO else []
 
 
-def inspect_pem(path: Path, root: Path) -> list[Finding]:
-    """Parse PEM certificates and keys. Uses cryptography if available."""
+def inspect_pem(path: Path, root: Path, *, binary: bool = False) -> list[Finding]:
+    """Inspect PEM material or DER at a certificate path."""
+    rel = str(path.relative_to(root))
     findings = []
     try:
         data = path.read_bytes()
-        text = data.decode("utf-8", errors="ignore")
-    except Exception:
+    except OSError:
+        if binary or path.suffix.lower() == ".der":
+            skip(rel, "certificate file could not be read")
         return findings
 
-    rel = str(path.relative_to(root))
+    suffix = path.suffix.lower()
+    pem_cert = b"-----BEGIN CERTIFICATE-----" in data
+    # A DER certificate begins with an ASN.1 SEQUENCE.
+    der_candidate = suffix == ".der" or (suffix in DER_CERT_SUFFIXES and data.startswith(b"\x30"))
+    if binary or (der_candidate and not pem_cert):
+        return _parse_der_cert(data, rel)
+
+    text = data.decode("utf-8", errors="ignore")
     if not HAS_CRYPTO and "BEGIN CERTIFICATE" in text:
         skip(rel, "cryptography not installed; certificate not parsed")
 
-    if HAS_CRYPTO and b"-----BEGIN CERTIFICATE-----" in data:
+    if HAS_CRYPTO and pem_cert:
         findings.extend(_parse_certs(data, rel))
     elif "BEGIN CERTIFICATE" in text:
         findings.append(_basic_cert(rel))
@@ -72,6 +88,19 @@ def inspect_pem(path: Path, root: Path) -> list[Finding]:
         if parsed:
             findings.append(parsed)
 
+    return findings
+
+
+def _parse_der_cert(data: bytes, rel: str) -> list[Finding]:
+    if not HAS_CRYPTO:
+        skip(rel, "cryptography not installed; DER certificate not parsed")
+        return []
+    try:
+        findings = _from_cert(x509.load_der_x509_certificate(data), rel)
+    except ValueError:
+        skip(rel, "invalid or unsupported DER certificate")
+        return []
+    used("x509")
     return findings
 
 
@@ -91,11 +120,35 @@ def _parse_certs(data: bytes, rel: str) -> list[Finding]:
 
 
 def _from_cert(cert, rel: str) -> list[Finding]:
-    pub = cert.public_key()
-    sig_oid = cert.signature_algorithm_oid.dotted_string
-    sig_name = cert.signature_hash_algorithm.name if cert.signature_hash_algorithm else "unknown"
+    public_oid = getattr(cert, "public_key_algorithm_oid", None)
+    public_oid_value = public_oid.dotted_string if public_oid else ""
+    pqc_key_family = _ML_DSA_BY_OID.get(public_oid_value)
+    pub = None
+    if not pqc_key_family:
+        try:
+            pub = cert.public_key()
+        except (UnsupportedAlgorithm, ValueError):
+            pass
 
-    if isinstance(pub, rsa.RSAPublicKey):
+    signature_oid = cert.signature_algorithm_oid
+    sig_oid = signature_oid.dotted_string
+    pqc_signature_family = _ML_DSA_BY_OID.get(sig_oid)
+    unsupported_signature = False
+    sig_name = pqc_signature_family or "unknown"
+    if not pqc_signature_family:
+        try:
+            signature_hash = cert.signature_hash_algorithm
+            if signature_hash:
+                sig_name = signature_hash.name
+        except UnsupportedAlgorithm:
+            unsupported_signature = True
+
+    if pqc_key_family:
+        family = pqc_key_family
+        status = QuantumStatus.PQC
+        note = f"{family} certificate; OID {public_oid_value}"
+        rec = "ML-DSA certificate. Confirm parameter set meets policy."
+    elif isinstance(pub, rsa.RSAPublicKey):
         family = "RSA"
         status = QuantumStatus.VULNERABLE
         key_bits = pub.key_size
@@ -113,28 +166,17 @@ def _from_cert(cert, rel: str) -> list[Finding]:
         note = f"Ed25519 certificate; signature {sig_name}"
         rec = "Ed25519 is quantum-vulnerable. Migrate to ML-DSA or SLH-DSA."
     else:
-        oid = getattr(cert, "public_key_algorithm_oid", None)
-        oid_s = oid.dotted_string if oid else ""
-        mldsa = {
-            "2.16.840.1.101.3.4.3.17": "ML-DSA-44",
-            "2.16.840.1.101.3.4.3.18": "ML-DSA-65",
-            "2.16.840.1.101.3.4.3.19": "ML-DSA-87",
-        }
-        if oid_s in mldsa:
-            family = mldsa[oid_s]
-            status = QuantumStatus.PQC
-            note = f"{family} certificate; OID {oid_s}"
-            rec = "ML-DSA certificate. Confirm parameter set meets policy."
-        else:
-            family = "X509-Cert"
-            status = QuantumStatus.UNKNOWN
-            note = f"Certificate; signature {sig_name} ({sig_oid})"
-            rec = "Inspect public-key algorithm and plan PQC migration."
+        family = "X509-Cert"
+        status = QuantumStatus.UNKNOWN
+        note = f"Certificate; signature {sig_name} ({sig_oid})"
+        rec = "Inspect public-key algorithm and plan PQC migration."
 
     not_after = cert.not_valid_after_utc.date().isoformat()
     subject = cert.subject.rfc4514_string()
     issuer = cert.issuer.rfc4514_string()
-    sig = cert.signature_algorithm_oid._name if hasattr(cert.signature_algorithm_oid, "_name") else sig_name
+    sig = pqc_signature_family or getattr(signature_oid, "_name", sig_name)
+    if sig == "Unknown OID":
+        sig = sig_oid
 
     key = Finding(
         id=f"CERT-{rel}",
@@ -168,7 +210,12 @@ def _from_cert(cert, rel: str) -> list[Finding]:
         sig_fam = "SHA-1"
     elif "sha512" in low:
         sig_fam = "SHA-512"
-    sig_status = QuantumStatus.PQC if "ML-DSA" in sig_fam or "MLDSA" in sig_fam else QuantumStatus.VULNERABLE
+    if pqc_signature_family:
+        sig_status = QuantumStatus.PQC
+    elif unsupported_signature:
+        sig_status = QuantumStatus.UNKNOWN
+    else:
+        sig_status = QuantumStatus.VULNERABLE
     signature = Finding(
         id=f"CERTSIG-{rel}",
         evidence_path=rel,
