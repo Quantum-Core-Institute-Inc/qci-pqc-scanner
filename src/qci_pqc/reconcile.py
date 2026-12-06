@@ -18,6 +18,9 @@ def _names(cbom: dict) -> set[str]:
         alg = (crypto.get("algorithmProperties") or {}).get("primitive") or ""
         if alg:
             out.add(str(alg).upper())
+        for prop in c.get("properties") or []:
+            if prop.get("name") in {"qci:signatureFamily", "qci:issuerKeyFamily"} and prop.get("value"):
+                out.add(str(prop["value"]).upper())
     return out
 
 

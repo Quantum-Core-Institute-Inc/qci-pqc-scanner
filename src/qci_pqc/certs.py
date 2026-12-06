@@ -3,11 +3,12 @@
 from pathlib import Path
 
 from .coverage import skip, used
-from .models import Finding, QuantumStatus
+from .models import CertificateEvidence, Finding, QuantumStatus
 
 try:
     from cryptography import x509
-    from cryptography.exceptions import UnsupportedAlgorithm
+    from cryptography.exceptions import InvalidSignature, UnsupportedAlgorithm
+    from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.asymmetric import rsa, ec, ed25519
     HAS_CRYPTO = True
 except ImportError:
@@ -119,6 +120,32 @@ def _parse_certs(data: bytes, rel: str) -> list[Finding]:
     return findings
 
 
+def _subject_key_use(cert, family: str) -> tuple[str, tuple[str, ...]]:
+    if family in _ML_DSA_BY_OID.values() or family == "Ed25519":
+        return "signature", ("verify",)
+    if family not in {"RSA", "ECDSA"}:
+        return "unknown", ("unknown",)
+    try:
+        usage = cert.extensions.get_extension_for_class(x509.KeyUsage).value
+    except (x509.ExtensionNotFound, x509.DuplicateExtension, ValueError):
+        usage = None
+    if usage is not None:
+        if usage.digital_signature or usage.content_commitment or usage.key_cert_sign or usage.crl_sign:
+            return "signature", ("verify",)
+        if usage.key_agreement and family == "ECDSA":
+            return "key-agree", ("keyderive",)
+        if family == "RSA" and (usage.key_encipherment or usage.data_encipherment):
+            return "pke", ("encrypt",)
+    if cert.subject == cert.issuer:
+        try:
+            cert.verify_directly_issued_by(cert)
+        except (InvalidSignature, UnsupportedAlgorithm, TypeError, ValueError):
+            pass
+        else:
+            return "signature", ("verify",)
+    return "unknown", ("unknown",)
+
+
 def _from_cert(cert, rel: str) -> list[Finding]:
     public_oid = getattr(cert, "public_key_algorithm_oid", None)
     public_oid_value = public_oid.dotted_string if public_oid else ""
@@ -177,6 +204,18 @@ def _from_cert(cert, rel: str) -> list[Finding]:
     sig = pqc_signature_family or getattr(signature_oid, "_name", sig_name)
     if sig == "Unknown OID":
         sig = sig_oid
+    key_primitive, key_functions = _subject_key_use(cert, family)
+    signature_name = f"{sig_name}withRSA-PSS" if sig_oid == "1.2.840.113549.1.1.10" and sig_name != "unknown" else sig
+    certificate = CertificateEvidence(
+        fingerprint=cert.fingerprint(hashes.SHA256()).hex(),
+        not_before=cert.not_valid_before_utc.isoformat(),
+        not_after=cert.not_valid_after_utc.isoformat(),
+        public_key_oid=public_oid_value,
+        key_primitive=key_primitive,
+        key_functions=key_functions,
+        signature_name=signature_name,
+        signature_oid=sig_oid,
+    )
 
     key = Finding(
         id=f"CERT-{rel}",
@@ -199,6 +238,8 @@ def _from_cert(cert, rel: str) -> list[Finding]:
         not_after=not_after,
         curve=getattr(getattr(pub, "curve", None), "name", "") or "",
         issuer=issuer,
+        certificate=certificate,
+        certificate_role="subject-key",
     )
     sig_fam = sig or sig_name
     low = sig_fam.lower()
@@ -228,6 +269,8 @@ def _from_cert(cert, rel: str) -> list[Finding]:
         confidence=0.9,
         notes=f"Certificate signature algorithm {sig_fam}",
         parameter_set=sig_fam,
+        certificate=certificate,
+        certificate_role="signature",
     )
     out = [key, signature]
     # A signature that names a key algorithm as well as a hash: emit both.
@@ -254,6 +297,8 @@ def _from_cert(cert, rel: str) -> list[Finding]:
             confidence=0.9,
             notes=f"Certificate signature uses {key_alg}",
             parameter_set=key_alg,
+            certificate=certificate,
+            certificate_role="issuer-key",
         ))
     return out
 

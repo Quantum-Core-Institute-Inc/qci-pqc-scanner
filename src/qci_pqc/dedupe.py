@@ -13,6 +13,7 @@ When merging:
 
 import re
 from collections import defaultdict
+from dataclasses import replace
 from typing import Optional
 
 from .models import Finding, QuantumStatus
@@ -64,6 +65,8 @@ def _normalize_path(path: str) -> str:
 
 
 def _key(f: Finding, window: int) -> tuple:
+    if f.certificate is not None:
+        return ("certificate", _normalize_path(f.evidence_path), f.certificate.fingerprint, f.certificate_role)
     if f.source_scanner in {"qci-ipsec", "qci-ssh-config", "qci-kms-config", "qci-node-cipher"}:
         # Separate configuration entries can name the same algorithm with different parameters.
         return (_normalize_family(f.family), _normalize_path(f.evidence_path), f.evidence_line, f.parameter_set)
@@ -124,17 +127,13 @@ def deduplicate(findings: list[Finding], window: int = 3) -> list[Finding]:
         snippets = [f.evidence_snippet for f in group if f.evidence_snippet]
         notes_parts = [f.notes for f in group if f.notes]
 
-        merged = Finding(
-            id=primary.id,
-            evidence_path=primary.evidence_path,
-            evidence_line=primary.evidence_line,
+        merged = replace(
+            primary,
             evidence_snippet=primary.evidence_snippet or (snippets[0] if snippets else ""),
-            family=primary.family,
             parameter_set=_richest_param(primary, group),
             role=primary.role or next((f.role for f in group if f.role), None),
             quantum_status=best_status,
             classical_weak=any(f.classical_weak for f in group),
-            defect_cwe=primary.defect_cwe,
             source_scanner="+".join(sources),
             confidence=max(f.confidence for f in group),
             notes="; ".join(notes_parts) if notes_parts else f"Merged from {len(group)} scanners",

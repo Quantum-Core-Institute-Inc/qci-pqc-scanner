@@ -11,6 +11,87 @@ from .graph import link
 from .models import Inventory, QuantumStatus
 
 
+def _link_certificates(components: list[dict], findings) -> list[dict]:
+    """Attach a parsed certificate's public key and signature as referenced components."""
+    groups = {}
+    for finding in findings:
+        if finding.certificate is not None:
+            key = (finding.evidence_path, finding.certificate.fingerprint)
+            groups.setdefault(key, {})[finding.certificate_role] = finding
+    by_ref = {component["bom-ref"]: component for component in components}
+    nested_refs = set()
+    for group in groups.values():
+        subject = group.get("subject-key")
+        if subject is None:
+            continue
+        evidence = subject.certificate
+        cert = by_ref[subject.id]
+        crypto = cert["cryptoProperties"]
+        algorithm = crypto.pop("algorithmProperties")
+        algorithm.pop("executionEnvironment", None)
+        algorithm["primitive"] = evidence.key_primitive
+        algorithm["cryptoFunctions"] = list(evidence.key_functions)
+        fallback_oid = crypto.pop("oid", "")
+        key_oid = evidence.public_key_oid or fallback_oid
+        key_ref = f"{subject.id}:public-key"
+        key_alg_ref = f"{key_ref}:algorithm"
+        key_properties = {"type": "public-key", "algorithmRef": key_alg_ref}
+        if subject.family == "RSA" and algorithm["parameterSetIdentifier"].isdigit():
+            key_properties["size"] = int(algorithm["parameterSetIdentifier"])
+        children = [
+            {
+                "type": "cryptographic-asset",
+                "bom-ref": key_ref,
+                "name": f"{subject.family} subject public key",
+                "cryptoProperties": {
+                    "assetType": "related-crypto-material",
+                    "relatedCryptoMaterialProperties": key_properties,
+                },
+            },
+            {
+                "type": "cryptographic-asset",
+                "bom-ref": key_alg_ref,
+                "name": subject.family,
+                "cryptoProperties": {
+                    "assetType": "algorithm",
+                    "algorithmProperties": algorithm,
+                    **({"oid": key_oid} if key_oid else {}),
+                },
+            },
+        ]
+        props = crypto.setdefault("certificateProperties", {})
+        props.update({
+            "certificateFormat": "X.509",
+            "notValidBefore": evidence.not_before,
+            "notValidAfter": evidence.not_after,
+            "subjectPublicKeyRef": key_ref,
+        })
+        signature = group.get("signature")
+        if signature:
+            component = by_ref[signature.id]
+            component["name"] = evidence.signature_name
+            sig_crypto = component["cryptoProperties"]
+            sig_crypto["oid"] = evidence.signature_oid
+            sig_algo = sig_crypto["algorithmProperties"]
+            sig_algo.pop("executionEnvironment", None)
+            if signature.family != evidence.signature_name:
+                sig_algo.pop("parameterSetIdentifier", None)
+                component["description"] = f"Certificate signature algorithm {evidence.signature_name}"
+            sig_algo["primitive"] = "signature"
+            sig_algo["cryptoFunctions"] = ["sign", "verify"]
+            component.pop("evidence", None)
+            children.append(component)
+            nested_refs.add(signature.id)
+            props["signatureAlgorithmRef"] = signature.id
+            cert["properties"].append({"name": "qci:signatureFamily", "value": signature.family})
+            if issuer_key := group.get("issuer-key"):
+                # The linked signature already identifies the issuing algorithm and its digest.
+                nested_refs.add(issuer_key.id)
+                cert["properties"].append({"name": "qci:issuerKeyFamily", "value": issuer_key.family})
+        cert["components"] = children
+    return [component for component in components if component["bom-ref"] not in nested_refs]
+
+
 def to_cyclonedx(inv: Inventory) -> dict:
     """CycloneDX 1.6 CBOM with cryptographic component properties."""
     import uuid
@@ -130,8 +211,6 @@ def to_cyclonedx(inv: Inventory) -> dict:
                 "subjectName": getattr(f, "subject", "") or None,
                 "issuerName": getattr(f, "issuer", "") or None,
                 "notValidAfter": ((getattr(f, "not_after", "") or "") + ("T00:00:00Z" if getattr(f, "not_after", "") and "T" not in getattr(f, "not_after", "") else "")) or None,
-                "signatureAlgorithmRef": f"algo-{f.family}" if f.family else None,
-                "subjectPublicKeyRef": f"key-{getattr(f, 'parameter_set', '') or f.family}",
             }
             crypto["certificateProperties"] = {k: v for k, v in crypto["certificateProperties"].items() if v}
         if asset_type == "related-crypto-material":
@@ -229,6 +308,7 @@ def to_cyclonedx(inv: Inventory) -> dict:
             ],
         })
 
+    components = _link_certificates(components, inv.findings)
     return {
         "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
         "bomFormat": "CycloneDX",
