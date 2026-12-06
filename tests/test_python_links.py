@@ -75,6 +75,68 @@ def test_scan_links_each_python_app_to_its_own_dependency(tmp_path):
     assert linked["services/range_only"]["version"] is None
     assert "48.0.0 (resolved)" in (out / "report.html").read_text()
 
+    bom = json.loads((out / "cbom.json").read_text())
+
+    def walk(components):
+        for component in components:
+            yield component
+            yield from walk(component.get("components", []))
+
+    def props(component):
+        return {prop["name"]: prop["value"] for prop in component.get("properties", [])}
+
+    components = {component["bom-ref"]: component for component in walk(bom["components"])}
+    assert len(components) == sum(1 for _ in walk(bom["components"]))
+    root_ref = bom["metadata"]["component"]["bom-ref"]
+    assert root_ref not in components
+    valid_refs = {root_ref, *components}
+    dependencies = {dep["ref"]: dep for dep in bom["dependencies"]}
+    assert len(dependencies) == len(bom["dependencies"])
+    for ref, dep in dependencies.items():
+        assert {ref, *dep.get("provides", []), *dep.get("dependsOn", [])} <= valid_refs
+    for component in components.values():
+        assert all(value in valid_refs for name, value in props(component).items() if name.endswith("Ref"))
+
+    for service, version in (("billing", "42.0.8"), ("settlement", "48.0.0"), ("range_only", None)):
+        app_path = f"services/{service}"
+        app_ref, = (
+            ref for ref, component in components.items()
+            if component["type"] == "application" and props(component).get("qci:applicationPath") == app_path
+        )
+        assert app_ref in dependencies[root_ref]["dependsOn"]
+        finding_ref, = (
+            ref for ref, component in components.items()
+            if component["type"] == "cryptographic-asset"
+            and any(o["location"] == f"{app_path}/worker.py" for o in component["evidence"]["occurrences"])
+        )
+        finding = components[finding_ref]
+        assert props(finding)["qci:applicationRef"] == app_ref
+        library_ref = props(finding)["qci:libraryRef"]
+        assert {finding_ref, library_ref} <= set(dependencies[app_ref]["dependsOn"])
+        assert dependencies[library_ref]["provides"] == [finding_ref]
+        library = components[library_ref]
+        assert props(library)["qci:applicationRef"] == app_ref
+        assert library.get("version") == version
+        assert props(library)["qci:versionStatus"] == ("resolved" if version else "unknown")
+        if version:
+            assert props(library)["qci:versionSource"] == f"{app_path}/poetry.lock"
+        else:
+            assert "qci:versionSource" not in props(library) and "@" not in library["purl"]
+
+    for component in components.values():
+        if component["type"] == "cryptographic-asset":
+            occurrences = component["evidence"]["occurrences"]
+            if any(o["location"].endswith("/stdlib.py") or "local_module" in o["location"] for o in occurrences):
+                assert "qci:libraryRef" not in props(component)
+
+    # Adding an earlier finding changes ordinal scanner IDs. Existing CBOM links remain stable.
+    early = root / "early.py"
+    early.write_text("import hashlib\n" + "hashlib." + "sha256(b'y')\n")
+    second = CliRunner().invoke(cli, ["scan", str(root), "--out", str(out), "--reproducible"])
+    assert second.exit_code == 0, second.output
+    later = json.loads((out / "cbom.json").read_text())
+    assert set(components) < {c["bom-ref"] for c in walk(later["components"])}
+
 
 def test_dependency_versions_distinguish_pin_and_conflicting_locks(tmp_path):
     requirements = tmp_path / "requirements.txt"

@@ -2,16 +2,18 @@
 
 import html
 import json
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 
 from . import __version__
 import re
+from .cbom_graph import add_components_and_links, stable_ref
 from .graph import link
 from .models import Inventory, QuantumStatus
 
 
-def _link_certificates(components: list[dict], findings) -> list[dict]:
+def _link_certificates(components: list[dict], findings, reserve) -> list[dict]:
     """Attach a parsed certificate's public key and signature as referenced components."""
     groups = {}
     for finding in findings:
@@ -33,8 +35,8 @@ def _link_certificates(components: list[dict], findings) -> list[dict]:
         algorithm["cryptoFunctions"] = list(evidence.key_functions)
         fallback_oid = crypto.pop("oid", "")
         key_oid = evidence.public_key_oid or fallback_oid
-        key_ref = f"{subject.id}:public-key"
-        key_alg_ref = f"{key_ref}:algorithm"
+        key_ref = reserve(f"{subject.id}:public-key")
+        key_alg_ref = reserve(f"{key_ref}:algorithm")
         key_properties = {"type": "public-key", "algorithmRef": key_alg_ref}
         if subject.family == "RSA" and algorithm["parameterSetIdentifier"].isdigit():
             key_properties["size"] = int(algorithm["parameterSetIdentifier"])
@@ -92,11 +94,39 @@ def _link_certificates(components: list[dict], findings) -> list[dict]:
     return [component for component in components if component["bom-ref"] not in nested_refs]
 
 
-def to_cyclonedx(inv: Inventory) -> dict:
+def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
     """CycloneDX 1.6 CBOM with cryptographic component properties."""
     import uuid
+    project_ref = inv.project or "qci:project"
     components = []
-    for f in inv.findings:
+    export_findings = []
+    rows_by_ref = {}
+    refs = {project_ref}
+
+    def reserve(preferred: str) -> str:
+        ref = preferred
+        suffix = 2
+        while ref in refs:
+            ref = f"{preferred}:{suffix}"
+            suffix += 1
+        refs.add(ref)
+        return ref
+
+    for index, finding in enumerate(inv.findings):
+        row = edges[index] if edges is not None else None
+        preferred = finding.id
+        if row is not None or not preferred:
+            preferred = stable_ref(
+                "finding", inv.project, finding.evidence_path, finding.evidence_line,
+                finding.family, finding.role, finding.parameter_set, finding.source_scanner,
+                finding.certificate.fingerprint if finding.certificate else None,
+                finding.certificate_role,
+            )
+        ref = reserve(preferred)
+        f = replace(finding, id=ref) if ref != finding.id else finding
+        export_findings.append(f)
+        if row is not None:
+            rows_by_ref[ref] = row
         # Map role to CycloneDX primitive where possible
         fam_l = f.family.lower()
         role = (f.role or "").lower()
@@ -308,7 +338,8 @@ def to_cyclonedx(inv: Inventory) -> dict:
             ],
         })
 
-    components = _link_certificates(components, inv.findings)
+    components = _link_certificates(components, export_findings, reserve)
+    dependencies = add_components_and_links(project_ref, components, rows_by_ref, reserve)
     return {
         "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
         "bomFormat": "CycloneDX",
@@ -326,12 +357,12 @@ def to_cyclonedx(inv: Inventory) -> dict:
             },
             "component": {
                 "type": "application",
-                "bom-ref": inv.project,
+                "bom-ref": project_ref,
                 "name": inv.project,
             },
         },
         "components": components,
-        "dependencies": [{"ref": inv.project, "dependsOn": [c["bom-ref"] for c in components]}],
+        "dependencies": dependencies,
     }
 
 
@@ -606,11 +637,10 @@ code {{ background: #f4f4f4; padding: 2px 4px; border-radius: 3px; }}
 
 def write_reports(inv: Inventory, out_dir: Path, *, scan_root: Path | None = None):
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "cbom.json").write_text(json.dumps(to_cyclonedx(inv), indent=2))
+    edges = link(inv.findings, scan_root) if scan_root is not None else None
+    (out_dir / "cbom.json").write_text(json.dumps(to_cyclonedx(inv, edges=edges), indent=2))
     (out_dir / "results.sarif").write_text(json.dumps(to_sarif(inv), indent=2))
     (out_dir / "scan-coverage.json").write_text(json.dumps(getattr(inv, 'scan_coverage', {}), indent=2) + "\n")
-    edges = None
-    if scan_root is not None:
-        edges = link(inv.findings, scan_root)
+    if edges is not None:
         (out_dir / "graph.json").write_text(json.dumps(edges, indent=2) + "\n")
     (out_dir / "report.html").write_text(to_html(inv, edges=edges))
