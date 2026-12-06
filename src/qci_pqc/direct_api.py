@@ -4,9 +4,9 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
-from . import minified
+from . import minified, params
 from .models import Finding, QuantumStatus
-from .source_text import blank_non_code
+from .source_text import blank_non_code, go_import_aliases
 
 _NODE_MD5 = re.compile(r"""(?<![\w$.])crypto\s*\.\s*createHash\s*\(\s*(['"])md5\1""", re.I)
 _CRYPTO_NAMESPACE = r"System\s*\.\s*Security\s*\.\s*Cryptography"
@@ -58,6 +58,15 @@ def inspect_calls(path: Path, root: Path, text: str, lines: list[str]) -> Iterat
     if suffix in minified.JS_SUFFIXES:
         for line_no in _node_hits(text):
             yield finding(line_no, "MD5", "MD5", "hash", QuantumStatus.WEAK)
+    elif suffix == ".go" and "crypto/des" in text:
+        code = blank_non_code(text)
+        for alias in sorted(go_import_aliases(text, code, "crypto/des")):
+            constructor = re.compile(rf"(?<![\w.]){re.escape(alias)}\s*\.\s*(NewCipher|NewTripleDESCipher)\b")
+            for match in constructor.finditer(code):
+                line_no = code.count("\n", 0, match.start()) + 1
+                family = "DES" if match[1] == "NewCipher" else "3DES"
+                parameter = params.refine(family, family, lines, line_no - 1)
+                yield finding(line_no, family, parameter, "cipher", QuantumStatus.WEAK)
     elif suffix == ".cs":
         code = blank_non_code(text)
         imported = _DOTNET_USING.search(code)
