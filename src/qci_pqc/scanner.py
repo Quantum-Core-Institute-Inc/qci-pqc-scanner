@@ -570,7 +570,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
                         code_part,
                         re.I,
                     )
-                    if re.search(r"\.(?:warning|info|error|debug)\s*\(", code_part):
+                    if re.search(r"\.(?:warning|info|error|debug|Printf|Println|Print)\s*\(|log\.(?:Printf|Println|Print)\s*\(", code_part):
                         continue
                     if re.search(r"[\"'][^\"']*(?:DSA|DH|HMAC|SHA-?1|PBKDF2|ML-KEM|ML-DSA|SHA3)", code_part, re.I):
                         is_use = re.search(
