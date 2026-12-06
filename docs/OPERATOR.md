@@ -148,3 +148,10 @@ The scanner records a minimum TLS version only for policy names in its verified 
 The structural YAML scan records Ingress TLS Secret references, Gateway API TLS listeners and their certificate references, and BackendTLSPolicy validation settings. Gateway TLS passthrough is recorded as a listener mode. A same-namespace reference can point to one checked-in Secret or CA object with the required certificate field. Resolution identifies the manifest and field; it does not validate the deployment or the certificate chain. Missing, duplicate, cross-namespace, and implementation-specific targets remain unknown.
 
 For Envoy, the scanner reads downstream TLS contexts in static listener filter chains. It reports explicit minimum and maximum versions, configured cipher suite entries, and certificate discovery references. It can link an SDS reference to a unique static secret in the same configuration. External SDS references and unspecified or automatic version bounds remain unknown. Policy-shaped text stored as opaque ConfigMap data is excluded from this TLS inventory.
+
+
+## Infrastructure evidence in remediation tickets
+
+Infrastructure findings inherit ownership from the same application boundary shown in the dependency graph. The JSON and CBOM carry the resource, field, policy or reference, resolution, and available source locations. The HTML Findings table shows those details alongside ownership and missing ticket fields.
+
+When a weak or vulnerable infrastructure finding has all three required ownership fields, its ticket description includes the finding ID, resource and field, policy or reference, and supporting locations. Match that ID to `findings.json`, the HTML table, or the CBOM property `qci:findingId`. Pending findings remain in the inventory with their missing fields.
