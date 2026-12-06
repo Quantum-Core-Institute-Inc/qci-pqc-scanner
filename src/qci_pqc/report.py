@@ -114,6 +114,32 @@ def _remediation_properties(finding: Finding) -> list[dict]:
     return properties
 
 
+_TLS_POLICY_PROPERTIES = {
+    "resource": "infrastructureResource",
+    "field": "infrastructureField",
+    "listener_protocol": "listenerProtocol",
+    "resolution": "policyResolution",
+    "policy": "tlsPolicy",
+    "reference": "policyReference",
+    "value_path": "policyValuePath",
+    "value_line": "policyValueLine",
+    "minimum_tls_version": "tlsMinimumVersion",
+    "protocol_source": "tlsProtocolSource",
+    "reason": "policyResolutionNote",
+}
+
+
+def _tls_policy_properties(finding: Finding) -> list[dict]:
+    policy = finding.tls_policy
+    if policy is None:
+        return []
+    return [
+        {"name": f"qci:{name}", "value": str(value)}
+        for field, name in _TLS_POLICY_PROPERTIES.items()
+        if (value := getattr(policy, field)) is not None
+    ]
+
+
 def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
     """CycloneDX 1.6 CBOM with cryptographic component properties."""
     import uuid
@@ -142,6 +168,7 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
                 finding.certificate.fingerprint if finding.certificate else None,
                 finding.certificate_role,
                 *([finding.image_library.abi] if finding.image_library else []),
+                *([finding.tls_policy.resource] if finding.tls_policy else []),
             )
         ref = reserve(preferred)
         f = replace(finding, id=ref) if ref != finding.id else finding
@@ -252,6 +279,7 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
             "qci-crossmod": "source",
             "qci-ssh-config": "config",
             "qci-kms-config": "config",
+            "qci-terraform-tls": "config",
         }.get(f.source_scanner, "config" if (f.evidence_path or "").endswith((".conf", ".cnf", ".yml", ".yaml", ".properties", ".json")) else "source")
         crypto = {
             "assetType": asset_type,
@@ -278,6 +306,8 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
             # A cipher suite is a property of the protocol, not an algorithm of its own.
             crypto = {"assetType": "protocol",
                       "protocolProperties": {"type": "tls", "cipherSuites": [{"name": f.family}]}}
+        if f.tls_policy is not None:
+            crypto = {"assetType": "protocol", "protocolProperties": {"type": "tls"}}
         # NIST OIDs where known
         oid_map = {
             "ML-KEM-512": "2.16.840.1.101.3.4.4.1",
@@ -355,6 +385,7 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
                 {"name": "qci:provenance", "value": origin},
                 {"name": "qci:agility", "value": "config" if origin == "config" else "code"},
                 *_remediation_properties(finding),
+                *_tls_policy_properties(f),
                 *([{"name": "qci:riskCategory", "value": risk_category}] if risk_category else []),
                 {"name": "qci:quantum_status", "value": f.quantum_status.value},
                 {"name": "qci:risk_category", "value": getattr(f, "risk_category", "") or ""},
@@ -467,6 +498,19 @@ def _ownership_cells(remediation: dict) -> str:
     return "".join(cells)
 
 
+def _finding_evidence_html(finding: Finding) -> str:
+    snippet = f"<code>{html.escape(str(finding.evidence_snippet)[:120])}</code>"
+    policy = finding.tls_policy
+    if policy is None:
+        return snippet
+    fields = [f"{policy.resource}.{policy.field}", policy.policy or policy.reference or "Unknown policy"]
+    if policy.minimum_tls_version:
+        fields.append(f"Minimum {policy.minimum_tls_version}")
+    if policy.reason:
+        fields.append(policy.reason)
+    return snippet + "<br>" + "<br>".join(html.escape(field) for field in fields)
+
+
 def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
     """Self-contained HTML report."""
     findings_rows = ""
@@ -483,7 +527,7 @@ def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
             <td>{html.escape(str(f.family))}</td>
             <td>{f.quantum_status.value}</td>
             <td>{html.escape(str(f.evidence_path))}:{f.evidence_line or '?'}</td>
-            <td><code>{html.escape(str(f.evidence_snippet)[:120])}</code></td>
+            <td>{_finding_evidence_html(f)}</td>
             <td>{f.confidence:.1f}</td>
             {_ownership_cells(finding_remediation(f))}
         </tr>"""

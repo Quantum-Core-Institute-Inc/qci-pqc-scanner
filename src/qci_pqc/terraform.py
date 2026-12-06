@@ -1,4 +1,4 @@
-"""Inventory AWS KMS key specs using literal Terraform configuration."""
+"""Inventory AWS KMS key specs and listener TLS policies from static Terraform configuration."""
 
 import re
 from collections import defaultdict
@@ -12,12 +12,25 @@ from hcl2.utils import SerializationOptions
 from lark.exceptions import LarkError
 
 from .coverage import skip, used
-from .models import Finding, QuantumStatus
+from .models import Finding, QuantumStatus, TlsPolicyEvidence
 
 _OPTIONS = SerializationOptions(with_comments=False)
 _REGION = re.compile(r"[a-z]{2,4}(?:-[a-z0-9]+)+-[0-9]+")
 _PROVIDER = re.compile(r"\$\{aws(?:\.([A-Za-z_][\w-]*))?\}")
 _RSA_SPEC = re.compile(r"RSA_(2048|3072|4096)")
+
+_KMS_BLOCKS = {("provider", '"aws"'), ("resource", '"aws_kms_key"')}
+_LISTENER_BLOCKS = {("locals",), ("resource", '"aws_lb_listener"'), ("resource", '"aws_alb_listener"')}
+_LISTENER_TYPES = re.compile(r"\baws_(?:al)?lb_listener\b")
+_REFERENCE = re.compile(r"\$\{((?:local|var)\.[A-Za-z_][\w-]*)\}")
+_POLICY_MINIMUM = {
+    "ELBSecurityPolicy-2016-08": "TLSv1.0",
+    "ELBSecurityPolicy-TLS13-1-2-2021-06": "TLSv1.2",
+}
+_AWS_PROTOCOL_TABLES = {
+    "HTTPS": "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/describe-ssl-policies.html",
+    "TLS": "https://docs.aws.amazon.com/elasticloadbalancing/latest/network/describe-ssl-policies.html",
+}
 
 
 @dataclass
@@ -41,12 +54,14 @@ def _literal(value: object) -> str:
     return match[1] if match else ""
 
 
-def _read_blocks(path: Path, text: str) -> Iterator[tuple[list[str], _Block]]:
+def _read_blocks(
+    path: Path, text: str, kinds: set[tuple[str, ...]],
+) -> Iterator[tuple[list[str], _Block]]:
     lines = text.splitlines()
     for node in parses(text, discard_comments=True).body.children:
         if isinstance(node, BlockRule):
             labels = [label.serialize(_OPTIONS) for label in node.labels]
-            if labels[:2] not in (["provider", '"aws"'], ["resource", '"aws_kms_key"']):
+            if tuple(labels[:2]) not in kinds:
                 continue
             attributes = {
                 attr.identifier.serialize(_OPTIONS): attr
@@ -114,7 +129,7 @@ def inspect_kms(root: Path, files: dict[Path, str]) -> Iterator[Finding]:
         keys = []
         for path in paths:
             try:
-                blocks = list(_read_blocks(path, files[path]))
+                blocks = list(_read_blocks(path, files[path], _KMS_BLOCKS))
             except (LarkError, RuntimeError):
                 skip(str(path.relative_to(root)), "Terraform file could not be parsed for KMS inventory")
                 break
@@ -130,3 +145,101 @@ def inspect_kms(root: Path, files: dict[Path, str]) -> Iterator[Finding]:
                 if finding := _key_finding(block, root, providers):
                     used("terraform-kms")
                     yield finding
+
+
+def _local_value(value: object, locals_by_name: dict[str, list[_Block]]) -> tuple[str, _Block | None, str]:
+    """Resolve only literal strings and unambiguous local chains within one module."""
+    seen = set()
+    origin, field = None, ""
+    while isinstance(value, str) and (reference := _REFERENCE.fullmatch(value)):
+        namespace, name = reference[1].split(".", 1)
+        candidates = locals_by_name.get(name, ())
+        if namespace != "local" or name in seen or len(candidates) != 1:
+            return "", None, ""
+        seen.add(name)
+        origin, field = candidates[0], name
+        value = origin.value(field)
+    return _literal(value), origin, field
+
+
+def _listener_finding(
+    resource: str, block: _Block, root: Path, locals_by_name: dict[str, list[_Block]], uncertain_module: bool,
+) -> Finding | None:
+    protocol, _, _ = _local_value(block.value("protocol"), locals_by_name)
+    if protocol not in _AWS_PROTOCOL_TABLES:
+        return None
+
+    field = "ssl_policy"
+    raw = block.value(field)
+    line = block.source_line(field) if field in block.attributes else block.source_line("protocol")
+    path = block.path.relative_to(root).as_posix()
+    reference = _REFERENCE.fullmatch(raw) if isinstance(raw, str) else None
+    policy, origin, attribute = _local_value(raw, locals_by_name)
+    if uncertain_module:
+        policy, origin = "", None
+        reason = "The module has an unsupported or unreadable Terraform file that could affect the listener policy."
+    elif field not in block.attributes:
+        reason = "The listener omits ssl_policy. The provider default is not evaluated."
+    elif not policy:
+        reason = "The policy value could not be resolved from checked-in literals and locals."
+    elif policy not in _POLICY_MINIMUM:
+        reason = "The policy is named, but its minimum TLS version is outside the verified AWS policy mapping."
+    else:
+        reason = None
+
+    floor = _POLICY_MINIMUM.get(policy)
+    weak = floor == "TLSv1.0"
+    evidence = TlsPolicyEvidence(
+        resource=resource, field=field, listener_protocol=protocol,
+        resolution=("resolved" if origin else "declared") if policy else "unknown",
+        policy=policy or None, reference=reference[1] if reference else None,
+        value_path=(origin.path.relative_to(root).as_posix() if origin else path) if policy else None,
+        value_line=(origin.source_line(attribute) if origin else line) if policy else None,
+        minimum_tls_version=floor, protocol_source=_AWS_PROTOCOL_TABLES[protocol] if floor else None,
+        reason=reason,
+    )
+    note = reason or f"AWS documents a minimum of {floor} for the configured policy {policy}."
+    return Finding(
+        id="ELB-TLS", evidence_path=path, evidence_line=line, evidence_snippet=block.lines[line - 1].strip()[:200],
+        family="AWS-ELB-TLS-Policy", parameter_set=policy or None,
+        role="tls-policy", quantum_status=QuantumStatus.WEAK if weak else QuantumStatus.UNKNOWN,
+        classical_weak=weak, source_scanner="qci-terraform-tls", confidence=0.95 if policy else 0.8,
+        notes=f"{resource}.{field}: {note}", tls_policy=evidence,
+    )
+
+
+def inspect_listeners(root: Path, files: dict[Path, str]) -> Iterator[Finding]:
+    """Inventory AWS listener policies without evaluating provider defaults or deployment inputs."""
+    candidates = {p.parent for p, text in files.items() if _LISTENER_TYPES.search(text)}
+    modules: dict[Path, list[Path]] = defaultdict(list)
+    for path in files:
+        if path.parent in candidates:
+            modules[path.parent].append(path)
+
+    for paths in modules.values():
+        locals_by_name: dict[str, list[_Block]] = defaultdict(list)
+        listeners = []
+        uncertain_module = False
+        for path in paths:
+            name = path.name.lower()
+            if name.endswith((".tf.json", "_override.tf")) or name == "override.tf":
+                skip(path.relative_to(root).as_posix(), "Terraform JSON or override file can affect listener TLS policy")
+                uncertain_module = True
+                continue
+            try:
+                blocks = list(_read_blocks(path, files[path], _LISTENER_BLOCKS))
+            except (LarkError, RuntimeError):
+                skip(path.relative_to(root).as_posix(), "Terraform file could not be parsed for listener TLS policy")
+                uncertain_module = True
+                continue
+            for labels, block in blocks:
+                if labels == ["locals"]:
+                    for name in block.attributes:
+                        locals_by_name[name].append(block)
+                elif len(labels) == 3 and (name := _literal(labels[2])):
+                    listeners.append((f"{_literal(labels[1])}.{name}", block))
+
+        for resource, block in listeners:
+            if finding := _listener_finding(resource, block, root, locals_by_name, uncertain_module):
+                used("terraform-tls")
+                yield finding

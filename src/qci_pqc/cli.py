@@ -6,6 +6,8 @@ from pathlib import Path
 
 import click
 
+from dataclasses import asdict
+
 from . import __version__
 from .models import Inventory
 from .ownership import assign_ownership, load_ownership
@@ -206,6 +208,7 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
             "path": f.evidence_path, "line": f.evidence_line,
             "app_path": edge["app_path"],
             **finding_remediation(f),
+            **({"tls_policy": asdict(f.tls_policy)} if f.tls_policy is not None else {}),
             "priority": getattr(f, "priority_score", 0),
             "recommendation": getattr(f, "recommendation", ""),
             "timeline": getattr(f, "timeline_flags", []),
