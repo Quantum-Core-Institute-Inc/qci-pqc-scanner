@@ -21,6 +21,30 @@ def _curve_label(key) -> str:
     return _NIST_CURVES.get(name, name)
 
 
+
+def inspect_k8s_tls(path: Path, root: Path) -> list[Finding]:
+    """Decode tls.crt from a Kubernetes TLS secret and parse the certificate."""
+    import base64
+    import re
+    try:
+        text = path.read_text(encoding="utf-8", errors="ignore")
+    except Exception:
+        return []
+    if "kubernetes.io/tls" not in text:
+        return []
+    m = re.search(r"tls\.crt:\s*(\S+)", text)
+    if not m:
+        return []
+    try:
+        pem = base64.b64decode(m.group(1))
+    except Exception:
+        return []
+    if b"BEGIN CERTIFICATE" not in pem:
+        return []
+    rel = str(path.relative_to(root))
+    return _parse_certs(pem, rel) if HAS_CRYPTO else []
+
+
 def inspect_pem(path: Path, root: Path) -> list[Finding]:
     """Parse PEM certificates and keys. Uses cryptography if available."""
     findings = []
