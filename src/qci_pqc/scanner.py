@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Iterator
 
 from . import configured, direct_api, ipsec
-from . import params
+from . import params, terraform
 from . import tls
 from . import minified
 from .models import Finding, QuantumStatus
@@ -149,7 +149,7 @@ PATTERNS = [
     (r"tls_certificate_sds|ssl_cert_file|tls\.crt:\s", "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
 
     # === Terraform / CloudFormation ===
-    (r"aws_kms_key|kms_key_id|CustomerMasterKeySpec\s*=\s*\"RSA", "RSA", QuantumStatus.VULNERABLE, False, "key"),
+    (r"CustomerMasterKeySpec\s*=\s*\"RSA", "RSA", QuantumStatus.VULNERABLE, False, "key"),
     (r"aws_acm_certificate|AWS::CertificateManager::Certificate", "X509-Cert", QuantumStatus.VULNERABLE, False, "cert"),
     (r"minimum_protocol_version\s*=\s*\"TLSv1", "TLS-1.0", QuantumStatus.WEAK, True, "protocol"),
     (r"KeySpec:\s*RSA_2048|KeyAlgorithm:\s*RSA", "RSA", QuantumStatus.VULNERABLE, False, "key"),
@@ -272,7 +272,7 @@ PATTERNS = [
     # SLH-DSA (FIPS 205, formerly SPHINCS+)
     (r"\bslh-?dsa\b|\bslhdsa\b|\bsphincs\+?\b|slhdsa_", "SLH-DSA", QuantumStatus.PQC, False, "sign"),
     # Config lines the residual misses named.
-    (r"HostKeyAlgorithms\s+.*ssh-rsa|default_bits\s*=\s*1024", "RSA", QuantumStatus.VULNERABLE, False, "config"),
+    (r"HostKeyAlgorithms\s+.*ssh-rsa", "RSA", QuantumStatus.VULNERABLE, False, "config"),
     (r"default_md\s*=\s*sha1", "SHA-1", QuantumStatus.WEAK, True, "hash"),
     (r"ike=3des|3des-sha1", "3DES", QuantumStatus.WEAK, True, "cipher"),
 
@@ -447,6 +447,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
             except Exception:
                 continue
     finding_id = 0
+    terraform_files = {}
     for path in root.rglob("*"):
         if not path.is_file():
             continue
@@ -489,6 +490,8 @@ def scan_path(root: Path) -> Iterator[Finding]:
         except Exception:
             continue
 
+        if path.suffix.lower() == ".tf" or path.name.lower().endswith(".tf.json"):
+            terraform_files[path] = text
         lines = text.splitlines()
         for extra in chain(
             direct_api.inspect_calls(path, root, text, lines),
@@ -728,7 +731,7 @@ def scan_path(root: Path) -> Iterator[Finding]:
                 extra.id = f"QCI-{finding_id:04d}"
                 yield extra
 
-    for extra in resolve_configs(root) + resolve_calls_and_maps(root):
+    for extra in chain(terraform.inspect_kms(root, terraform_files), resolve_configs(root), resolve_calls_and_maps(root)):
         finding_id += 1
         extra.id = f"QCI-{finding_id:04d}"
         yield extra
