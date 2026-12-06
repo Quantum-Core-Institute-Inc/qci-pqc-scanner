@@ -102,7 +102,7 @@ def _from_cert(cert, rel: str) -> list[Finding]:
         note = f"RSA-{key_bits} certificate; signature {sig_name} ({sig_oid})"
         rec = "Migrate signature to ML-DSA (FIPS 204). Prefer ML-DSA-65 or higher."
     elif isinstance(pub, ec.EllipticCurvePublicKey):
-        family = "ECDSA"
+        family = "EC"
         status = QuantumStatus.VULNERABLE
         curve = pub.curve.name
         note = f"ECDSA ({curve}) certificate; signature {sig_name}"
