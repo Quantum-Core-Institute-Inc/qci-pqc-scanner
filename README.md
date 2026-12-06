@@ -9,11 +9,11 @@
 
 **Version:** 2.4.0
 
-**2.4.0** adds a second corpus. Twenty files, labeled by hand, not the testbench. 17 of 17, zero false positives. Release notes: [RELEASE-2.4.0.md](RELEASE-2.4.0.md).
+**2.4.0** adds a second corpus. A certificate links to its key and its signature. Twenty files, labeled by hand, not the testbench. 17 of 17, zero false positives. Release notes: [RELEASE-2.4.0.md](RELEASE-2.4.0.md).
 
-**2.3.6** is the first release above 99% precision. 99.7% on Benchmark 2.6.8, one false positive that does not reproduce. Release notes: [RELEASE-2.3.6.md](RELEASE-2.3.6.md).
+**2.3.6** is the first release above 99% precision. 99.7% on Benchmark 2.6.8, one false positive that does not reproduce.
 
-**2.3.5** detects SHA-384 and SHA3-256 fully, reads DER certificates, and emits both halves of a signature algorithm when the public key is post-quantum. Precision is still open: ten false positives. Release notes: [RELEASE-2.3.5.md](RELEASE-2.3.5.md).
+**2.3.5** detects SHA-384 and SHA3-256 fully, reads DER certificates, and emits both halves of a signature algorithm when the public key is post-quantum.
 
 **2.3.4.7** reads dependency versions from lockfiles, detects LMS and XMSS, and states when key exchange and signatures differ. A waiver key matches. Release notes: [RELEASE-2.3.4.7.md](RELEASE-2.3.4.7.md).
 
