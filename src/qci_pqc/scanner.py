@@ -11,7 +11,7 @@ from . import params
 from . import tls
 from . import minified
 from .models import Finding, QuantumStatus
-from .certs import inspect_pem
+from .certs import inspect_pem, inspect_k8s_tls
 from .coverage import reset, saw_file, skip, used, summary, is_binary
 from .deps import scan_dependencies
 from .artifacts import ARTIFACT_SUFFIXES, scan_artifacts, scan_images, is_elf
@@ -690,6 +690,11 @@ def scan_path(root: Path) -> Iterator[Finding]:
         # Additional structured inspection for certificates / keys
         if path.suffix.lower() in {".pem", ".crt", ".cer", ".key", ".der"} or "BEGIN CERTIFICATE" in text or "PRIVATE KEY" in text:
             for extra in inspect_pem(path, root):
+                finding_id += 1
+                extra.id = f"QCI-{finding_id:04d}"
+                yield extra
+        if path.suffix.lower() in {".yaml", ".yml"} and "kubernetes.io/tls" in text:
+            for extra in inspect_k8s_tls(path, root):
                 finding_id += 1
                 extra.id = f"QCI-{finding_id:04d}"
                 yield extra
