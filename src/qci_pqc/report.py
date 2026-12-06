@@ -124,6 +124,13 @@ _TLS_POLICY_PROPERTIES = {
     "value_path": "policyValuePath",
     "value_line": "policyValueLine",
     "minimum_tls_version": "tlsMinimumVersion",
+    "maximum_tls_version": "tlsMaximumVersion",
+    "cipher_suite": "tlsCipherSuite",
+    "mode": "tlsMode",
+    "reference_resolution": "policyReferenceResolution",
+    "validation_hostname": "tlsValidationHostname",
+    "trust": "tlsTrust",
+    "targets": "infrastructureTargets",
     "protocol_source": "tlsProtocolSource",
     "reason": "policyResolutionNote",
 }
@@ -134,9 +141,9 @@ def _tls_policy_properties(finding: Finding) -> list[dict]:
     if policy is None:
         return []
     return [
-        {"name": f"qci:{name}", "value": str(value)}
+        {"name": f"qci:{name}", "value": ", ".join(value) if isinstance(value, tuple) else str(value)}
         for field, name in _TLS_POLICY_PROPERTIES.items()
-        if (value := getattr(policy, field)) is not None
+        if (value := getattr(policy, field)) is not None and value != ()
     ]
 
 
@@ -168,7 +175,7 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
                 finding.certificate.fingerprint if finding.certificate else None,
                 finding.certificate_role,
                 *([finding.image_library.abi] if finding.image_library else []),
-                *([finding.tls_policy.resource] if finding.tls_policy else []),
+                *([finding.tls_policy.resource, finding.tls_policy.field] if finding.tls_policy else []),
             )
         ref = reserve(preferred)
         f = replace(finding, id=ref) if ref != finding.id else finding
@@ -280,6 +287,8 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
             "qci-ssh-config": "config",
             "qci-kms-config": "config",
             "qci-terraform-tls": "config",
+            "qci-kubernetes-tls": "config",
+            "qci-envoy-tls": "config",
         }.get(f.source_scanner, "config" if (f.evidence_path or "").endswith((".conf", ".cnf", ".yml", ".yaml", ".properties", ".json")) else "source")
         crypto = {
             "assetType": asset_type,
@@ -306,8 +315,10 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
             # A cipher suite is a property of the protocol, not an algorithm of its own.
             crypto = {"assetType": "protocol",
                       "protocolProperties": {"type": "tls", "cipherSuites": [{"name": f.family}]}}
-        if f.tls_policy is not None:
+        if policy := f.tls_policy:
             crypto = {"assetType": "protocol", "protocolProperties": {"type": "tls"}}
+            if policy.cipher_suite:
+                crypto["protocolProperties"]["cipherSuites"] = [{"name": policy.cipher_suite}]
         # NIST OIDs where known
         oid_map = {
             "ML-KEM-512": "2.16.840.1.101.3.4.4.1",
@@ -503,9 +514,16 @@ def _finding_evidence_html(finding: Finding) -> str:
     policy = finding.tls_policy
     if policy is None:
         return snippet
-    fields = [f"{policy.resource}.{policy.field}", policy.policy or policy.reference or "Unknown policy"]
+    fields = [f"{policy.resource}.{policy.field}"]
+    fields.extend(value for value in (policy.policy, policy.reference, policy.mode, policy.trust, policy.validation_hostname) if value)
     if policy.minimum_tls_version:
         fields.append(f"Minimum {policy.minimum_tls_version}")
+    if policy.maximum_tls_version:
+        fields.append(f"Maximum {policy.maximum_tls_version}")
+    if policy.reference_resolution:
+        fields.append(f"Reference {policy.reference_resolution}")
+    if len(fields) == 1:
+        fields.append("Unknown policy")
     if policy.reason:
         fields.append(policy.reason)
     return snippet + "<br>" + "<br>".join(html.escape(field) for field in fields)

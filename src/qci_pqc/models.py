@@ -48,6 +48,13 @@ class TlsPolicyEvidence:
     minimum_tls_version: str | None = None
     protocol_source: str | None = None
     reason: str | None = None
+    maximum_tls_version: str | None = None
+    cipher_suite: str | None = None
+    mode: str | None = None
+    reference_resolution: str | None = None
+    validation_hostname: str | None = None
+    trust: str | None = None
+    targets: tuple[str, ...] = ()
 
 
 @dataclass

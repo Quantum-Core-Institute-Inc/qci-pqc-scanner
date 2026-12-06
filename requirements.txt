@@ -1,4 +1,5 @@
 click>=8.1
+PyYAML>=6.0.2,<7
 pytest>=7.0
 python-hcl2>=8.2,<9
 tree-sitter>=0.25,<0.27
