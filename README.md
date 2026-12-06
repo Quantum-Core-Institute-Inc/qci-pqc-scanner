@@ -7,7 +7,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CycloneDX 1.6](https://img.shields.io/badge/CycloneDX-1.6-green.svg)](https://cyclonedx.org/)
 
-**Version:** 2.7.0
+**Version:** 2.8.0
+
+**2.8.0** inventories TLS policy evidence in checked-in Terraform AWS load-balancer listeners, Kubernetes Ingress and Gateway API objects, and Envoy static listeners. See the [2.8.0 release notes](RELEASE-2.8.0.md).
 
 **2.7.0** adds per-application ownership and data lifetime, with evidence and remediation ticket readiness in the scan reports. See the [2.7.0 release notes](RELEASE-2.7.0.md).
 
@@ -399,6 +401,7 @@ This project is an independent implementation.
 
 | Version | Summary |
 |---|---|
+| 2.8.0 | TLS policies in checked-in Terraform, Kubernetes, and Envoy infrastructure. |
 | 2.7.0 | Application ownership and remediation ticket readiness. |
 | 2.6.0 | Application and library graph with version evidence. |
 | 2.5.0 | Expanded detection and ticket-ready X.509 evidence. |
