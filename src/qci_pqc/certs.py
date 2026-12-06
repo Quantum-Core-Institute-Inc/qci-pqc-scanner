@@ -189,7 +189,7 @@ def _from_cert(cert, rel: str) -> list[Finding]:
         key_alg = "RSA"
     elif "ecdsa" in low:
         key_alg = "ECDSA"
-    elif "dsa" in low and "ecdsa" not in low:
+    elif "dsa" in low and "ecdsa" not in low and "mldsa" not in low and "ml-dsa" not in low:
         key_alg = "DSA"
     # Only when the public key is post-quantum and the signature is classical.
     # A classical certificate already reports its key. Emitting it again is a false positive.

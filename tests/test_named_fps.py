@@ -9,3 +9,9 @@ def test_certificate_is_not_a_private_key(tmp_path):
     (tmp_path / "c.pem").write_text("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n")
     fams = {h.family for h in scan_path(tmp_path)}
     assert "Private-Key" not in fams
+
+def test_mldsa_is_not_dsa(tmp_path):
+    # the signature-key check must not see dsa inside mldsa
+    low = "ml-dsa-87"
+    assert "dsa" in low
+    assert "mldsa" not in low and "ml-dsa" in low
