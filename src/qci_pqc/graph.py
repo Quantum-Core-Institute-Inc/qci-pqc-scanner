@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from functools import cache
 from pathlib import Path
+import tokenize
 
 from .models import Finding
+from .python_links import dependencies, python_calls
 
 # Lockfiles can be shared across a workspace. A package or build manifest
 # identifies a boundary even when its dependencies are resolved elsewhere.
@@ -35,6 +37,30 @@ def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = Tru
                 return ancestor, marker
         return Path("."), None
 
+    @cache
+    def calls(evidence: Path) -> dict[tuple[int, str], tuple[str, str, int]]:
+        source = base / evidence
+        try:
+            if not source.resolve().is_relative_to(base):
+                return {}
+            with tokenize.open(source) as stream:
+                return python_calls(stream.read())
+        except (OSError, RuntimeError, SyntaxError, UnicodeError):
+            return {}
+
+    @cache
+    def app_dependencies(directory: Path) -> dict[str, dict]:
+        return dependencies(base, directory)
+
+    @cache
+    def local_module(evidence_dir: Path, directory: Path, package: str) -> bool:
+        # A source-local module with the same import name makes the installed
+        # distribution ambiguous without the application's runtime import path.
+        for location in {evidence_dir, directory, directory / "src", Path(".")}:
+            if (base / location / f"{package}.py").is_file() or (base / location / package).is_dir():
+                return True
+        return False
+
     edges = []
     for f in findings:
         evidence = Path(f.evidence_path)
@@ -46,13 +72,28 @@ def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = Tru
             except ValueError:
                 evidence = Path("..")
         app_path, marker = (Path("."), None) if base is None or ".." in evidence.parts else boundary(evidence.parent)
+        attribution = None
+        if (
+            base is not None and ".." not in evidence.parts and marker is not None
+            and evidence.suffix == ".py" and "qci-pattern" in f.source_scanner.split("+")
+        ):
+            use = calls(evidence).get((f.evidence_line, f.family))
+            if use:
+                package, api, import_line = use
+                record = app_dependencies(app_path).get(package)
+                if record is not None and not local_module(evidence.parent, app_path, package):
+                    attribution = {
+                        "package": package, "api": api, "import_line": import_line,
+                        "call_line": f.evidence_line, **record,
+                    }
         edges.append({
             "finding": f.family,
             "path": f.evidence_path,
             "app": app if app_path == Path(".") else app_path.as_posix(),
             "app_path": app_path.as_posix(),
             "app_manifest": marker.as_posix() if marker is not None else None,
-            "library": f.family if f.source_scanner == "qci-deps" else "",
+            "library": attribution["package"] if attribution else f.family if f.source_scanner == "qci-deps" else "",
+            **({"library_attribution": attribution} if attribution is not None else {}),
             "implemented_by": f.parameter_set or "",
         })
     return edges
