@@ -127,6 +127,8 @@ def to_cyclonedx(inv: Inventory) -> dict:
                 "subjectName": getattr(f, "subject", "") or None,
                 "issuerName": getattr(f, "issuer", "") or None,
                 "notValidAfter": ((getattr(f, "not_after", "") or "") + ("T00:00:00Z" if getattr(f, "not_after", "") and "T" not in getattr(f, "not_after", "") else "")) or None,
+                "signatureAlgorithmRef": f"algo-{f.family}" if f.family else None,
+                "subjectPublicKeyRef": f"key-{getattr(f, 'parameter_set', '') or f.family}",
             }
             crypto["certificateProperties"] = {k: v for k, v in crypto["certificateProperties"].items() if v}
         if asset_type == "related-crypto-material":
