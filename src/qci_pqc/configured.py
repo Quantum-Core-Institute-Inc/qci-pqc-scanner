@@ -1,4 +1,4 @@
-"""Inventory explicit TLS key exchange groups and OpenSSH AES-CBC ciphers."""
+"""Inventory selected algorithms and parameters in static configuration."""
 
 import re
 from collections.abc import Iterator
@@ -21,6 +21,49 @@ _GO_TLS_IMPORT = re.compile(r"""(?m)^[ \t]*(?:([A-Za-z_]\w*)[ \t]+)?(["`])crypto
 _OPENSSL_GROUPS = re.compile(r"^\s*(?:Groups|Curves)\s*=\s*(.+)", re.I)
 _SSH_CIPHERS = re.compile(r"^\s*Ciphers(?:\s*=\s*|\s+)(.+)", re.I)
 _SSH_AES_CBC = re.compile(r"aes(128|192|256)-cbc", re.I)
+_OPENSSL_SECTION = re.compile(r"\[\s*(.*?)\s*\]")
+_OPENSSL_DEFAULT_BITS = re.compile(r"default_bits\s*=\s*(.*)")
+_YAML_HEADER = re.compile(r"[A-Za-z0-9_.-]+:\s*")
+_SIGNING_CURVE = re.compile(r"""algorithm:\s*(["']?)ecdsa-p(256|384|521)\1""", re.I)
+
+
+def _request_key_bits(lines: list[str]) -> tuple[int, str] | None:
+    section = ""
+    found = None
+    for line_no, line in enumerate(lines, 1):
+        code = line.partition("#")[0].strip()
+        if header := _OPENSSL_SECTION.fullmatch(code):
+            section = header[1]
+        elif section == "req" and (setting := _OPENSSL_DEFAULT_BITS.fullmatch(code)):
+            bits = setting[1].strip().strip('"')
+            found = (line_no, bits) if re.fullmatch(r"[1-9][0-9]{2,4}", bits) else None
+    return found
+
+
+def _signing_curves(lines: list[str]) -> Iterator[tuple[int, str]]:
+    in_signers = in_signer = False
+    signer_indent = field_indent = None
+    for line_no, line in enumerate(lines, 1):
+        code = line.partition("#")[0].rstrip()
+        if not code:
+            continue
+        field = code.lstrip()
+        indent = len(code) - len(field)
+        if indent == 0:
+            in_signers = field == "signers:"
+            signer_indent = None
+            in_signer = False
+        elif in_signers:
+            if signer_indent is None:
+                signer_indent = indent
+            if indent == signer_indent:
+                in_signer = bool(_YAML_HEADER.fullmatch(field))
+                field_indent = None
+            elif in_signer and indent > signer_indent:
+                if field_indent is None:
+                    field_indent = indent
+                if indent == field_indent and (algorithm := _SIGNING_CURVE.fullmatch(field)):
+                    yield line_no, f"P-{algorithm[2]}"
 
 
 def _go_curve_preferences(text: str) -> Iterator[tuple[int, str]]:
@@ -62,7 +105,10 @@ def _go_curve_preferences(text: str) -> Iterator[tuple[int, str]]:
 def inspect_preferences(path: Path, root: Path, text: str, lines: list[str]) -> Iterator[Finding]:
     rel = path.relative_to(root)
 
-    def finding(line_no: int, family: str, param: str, role: str, status: QuantumStatus, parser: str) -> Finding:
+    def finding(
+        line_no: int, family: str, param: str, role: str, status: QuantumStatus, parser: str,
+        *, weak: bool = False, notes: str = "",
+    ) -> Finding:
         return Finding(
             id="CONFIGURED",
             evidence_path=str(rel),
@@ -72,14 +118,27 @@ def inspect_preferences(path: Path, root: Path, text: str, lines: list[str]) -> 
             parameter_set=param,
             role=role,
             quantum_status=status,
-            classical_weak=status == QuantumStatus.WEAK,
+            classical_weak=weak or status == QuantumStatus.WEAK,
             source_scanner=parser,
             confidence=0.95,
+            notes=notes,
         )
 
-    if path.suffix.lower() == ".go":
+    suffix = path.suffix.lower()
+    if suffix in {".yaml", ".yml"}:
+        for line_no, curve in _signing_curves(lines):
+            yield finding(line_no, "ECDSA", curve, "sign", QuantumStatus.VULNERABLE, "qci-pattern")
+
+    if suffix in {".cnf", ".conf"} and (default_bits := _request_key_bits(lines)):
+        line_no, bits = default_bits
+        yield finding(
+            line_no, "RSA", bits, "keygen", QuantumStatus.VULNERABLE, "qci-pattern", weak=int(bits) < 2048,
+            notes="OpenSSL request key size default. Explicit key generation arguments can override it.",
+        )
+
+    if suffix == ".go":
         groups = _go_curve_preferences(text)
-    elif path.suffix.lower() in {".cnf", ".conf"}:
+    elif suffix in {".cnf", ".conf"}:
         groups = (
             (line_no, token.strip().upper())
             for line_no, line in enumerate(lines, 1)
