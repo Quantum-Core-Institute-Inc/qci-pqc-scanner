@@ -280,6 +280,22 @@ These numbers apply to the included corpus only. They are not a claim of complet
 
 ### On the QCI CBOM Benchmark
 
+The [main commit through PR #316](https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner/commit/1dc44cac50eee3cef25dff2829af4a8bf37151fb) was measured on [QCI CBOM Benchmark 2.6.8](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark/tree/v2.6.8), before the v2.5.0 version bump.
+
+| Metric | Value |
+|--------|-------|
+| Recall | 90.5% (371 of 410) |
+| Precision | 100% (0 false positives) |
+| Parameters correct (of detected) | 93.8% |
+| Configuration recall | 98.4% |
+| Completeness of detected configurations | 100% |
+| PQC findings | 44 of 44 |
+| Binary honesty | Pass |
+
+See the [v2.5.0 release notes](RELEASE-2.5.0.md) for changes and [calibration results](docs/CALIBRATION.md) for benchmark history.
+
+#### Historical run on Benchmark 2.6.6
+
 Version 2.3.4.5, measured on [QCI CBOM Benchmark](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark) 2.6.6 (410 findings across seven languages, certificates, keys, configs and compiled code):
 
 | Metric | Value |
