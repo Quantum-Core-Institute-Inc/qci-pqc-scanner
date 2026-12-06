@@ -14,7 +14,7 @@ from . import tls
 from . import minified
 from .models import Finding, QuantumStatus
 from .certs import DER_CERT_SUFFIXES, inspect_k8s_tls, inspect_pem
-from .coverage import reset, saw_file, skip, used, summary, is_binary
+from .coverage import excluded, inspected, is_binary, reset, saw_file, skip, used
 from .deps import scan_dependencies
 from .infrastructure_yaml import YamlTlsInventory
 from .artifacts import ARTIFACT_SUFFIXES, scan_artifacts, scan_images, is_elf
@@ -467,19 +467,24 @@ def scan_path(root: Path) -> Iterator[Finding]:
                 skip(str(path), "symlink could not be resolved")
                 continue
         saw_file()
-        rel_parts = path.relative_to(root).parts[:-1]
+        relative = path.relative_to(root)
+        rel_parts = relative.parts[:-1]
         skipped_dirs = {part for part in rel_parts if part in SKIP_DIRS}
         bundle = None
         if skipped_dirs:
+            directory = next(parent for parent in reversed(relative.parents) if parent.name in skipped_dirs)
             if not (skipped_dirs <= BUILD_OUTPUT_DIRS and path.suffix.lower() in minified.JS_SUFFIXES):
+                excluded("source_config", directory.as_posix(), "Directory excluded from source pattern inspection")
                 continue
             try:
                 bundle = path.read_text(encoding="utf-8", errors="ignore")
             except Exception:
                 continue
             if not minified.is_minified(path.name, bundle):
+                excluded("source_config", directory.as_posix(), "Directory excluded from source pattern inspection")
                 continue
         if path.suffix.lower() in SKIP_EXTS:
+            excluded("source_config", relative.as_posix(), "File type excluded from source pattern inspection")
             continue
         if is_binary(path):
             # An ELF binary is read by the artifact pass (imports, strings, Go functions), so it is
@@ -495,7 +500,9 @@ def scan_path(root: Path) -> Iterator[Finding]:
         try:
             text = path.read_text(encoding="utf-8", errors="ignore")
         except Exception:
+            excluded("source_config", relative.as_posix(), "File could not be read for source inspection")
             continue
+        inspected("source_config", relative.as_posix())
 
         if path.suffix == ".py" and not path.is_symlink():
             python_sources[path.relative_to(root)] = text

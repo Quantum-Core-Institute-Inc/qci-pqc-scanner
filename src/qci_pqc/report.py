@@ -15,6 +15,7 @@ from .image_dpkg import DPKG_STATUS
 from .infrastructure_evidence import tls_policy_details
 from .models import Finding, Inventory, QuantumStatus
 from .ownership import OWNERSHIP_FIELDS
+from .visibility import build as build_visibility
 
 
 def _link_certificates(components: list[dict], findings, reserve) -> list[dict]:
@@ -426,6 +427,10 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
         "version": 1,
         "metadata": {
             "timestamp": datetime.now(timezone.utc).isoformat(),
+            "properties": [{
+                "name": "qci:scanVisibility",
+                "value": json.dumps(build_visibility(getattr(inv, "scan_coverage", {}), inv.findings), separators=(",", ":")),
+            }],
             "tools": {
                 "components": [{
                     "type": "application",
@@ -516,6 +521,51 @@ def _finding_evidence_html(finding: Finding) -> str:
     if policy is None:
         return snippet
     return snippet + "<br>" + "<br>".join(html.escape(line) for line in tls_policy_details(policy))
+
+
+def _visibility_html(visibility: dict) -> str:
+    def table_rows(rows):
+        return "".join(
+            "<tr>" + "".join(f"<td>{html.escape(str(value))}</td>" for value in cells) + "</tr>"
+            for cells in rows
+        )
+
+    statuses = {
+        "inspected": "Inspected", "partially_inspected": "Partially inspected",
+        "skipped": "Skipped", "unavailable": "Unavailable",
+    }
+    layers = table_rows(
+        (row["label"], statuses[row["status"]], row["inputs_inspected"], row.get("reason", ""))
+        for row in visibility["layers"]
+    )
+    labels = {row["id"]: row["label"] for row in visibility["layers"]}
+    exclusions = table_rows(
+        (labels[row["layer"]], row["path"], row["reason"]) for row in visibility["exclusions"]
+    )
+    settings = table_rows(
+        (row["finding_id"], f"{row['path']}:{row['line'] or '?'}",
+         f"{row['resource']}.{row['field']}", "Unresolved" if row["unresolved"] else row["resolution"].capitalize(),
+         row["policy"] or row["reference"] or row["minimum_tls_version"] or "—",
+         f"{row['value_path']}:{row['value_line'] or '?'}" if row["value_path"] else "—", row["reason"] or "")
+        for row in visibility["infrastructure_settings"]
+    )
+    unresolved_count = sum(row["unresolved"] for row in visibility["infrastructure_settings"])
+    inventories = table_rows((row["app_path"], row["file"]) for row in visibility["supplied_sboms"])
+    return f"""
+  <h2>Scan visibility</h2>
+  <p>Checked-in policies describe file evidence. Runtime layers require deployment or live evidence.</p>
+  <table><thead><tr><th>Layer</th><th>Status</th><th>Inputs inspected</th><th>Reason</th></tr></thead>
+  <tbody>{layers}</tbody></table>
+  <details><summary>Excluded inputs ({len(visibility["exclusions"])})</summary>
+  <table><thead><tr><th>Layer</th><th>Evidence path or adapter</th><th>Reason</th></tr></thead>
+  <tbody>{exclusions}</tbody></table></details>
+  <details><summary>Infrastructure settings ({unresolved_count} unresolved)</summary>
+  <table><thead><tr><th>Finding ID</th><th>Path and line</th><th>Setting</th><th>Result</th><th>Policy or reference</th>
+  <th>Value location</th><th>Reason</th></tr></thead><tbody>{settings}</tbody></table></details>
+  <details><summary>Supplied dependency SBOMs ({len(visibility["supplied_sboms"])})</summary>
+  <table><thead><tr><th>Application directory</th><th>SBOM file</th></tr></thead>
+  <tbody>{inventories}</tbody></table></details>
+"""
 
 
 def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
@@ -646,7 +696,7 @@ def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
     graph_body = "".join(graph_rows) or "<tr><td colspan=5>No edges</td></tr>"
     graph_html = f"""
   <h2>Dependency graph</h2>
-  <p>Application labels use the nearest package or build manifest. Findings without a boundary use the scan root.</p>
+  <p>Application labels use the nearest package or build manifest or an explicitly scoped SBOM. Findings without a boundary use the scan root.</p>
   <table><thead><tr><th>App</th><th>Library</th><th>Library version evidence</th><th>Finding</th><th>Path</th></tr></thead>
   <tbody>{graph_body}</tbody></table>
 """
@@ -679,7 +729,8 @@ code {{ background: #f4f4f4; padding: 2px 4px; border-radius: 3px; }}
   <p>Scanners: {', '.join(inv.scanners_used) or 'qci-pattern'}</p>
   <p>Readiness Score: <span class="score">{"not scored" if inv.readiness_score is None else inv.readiness_score}</span> / 100</p>
 
-  <h2>Roles</h2>\n<p>{html.escape(role_summary(inv))}</p>\n<h2>Coverage</h2>\n<p>Files read: {getattr(inv, 'scan_coverage', {}).get('files_read', 0)}. Skipped: {len(getattr(inv, 'scan_coverage', {}).get('skipped', []))}.</p>\n<h2>Artifact score</h2>\n<p>Separate from source. Not blended.</p>\n<h2>Score Breakdown</h2>
+  <h2>Roles</h2>\n<p>{html.escape(role_summary(inv))}</p>
+  {_visibility_html(build_visibility(getattr(inv, "scan_coverage", {}), inv.findings))}\n<h2>Coverage</h2>\n<p>Files encountered in the source pass: {getattr(inv, 'scan_coverage', {}).get('files_read', 0)}. Skipped: {len(getattr(inv, 'scan_coverage', {}).get('skipped', []))}.</p>\n<h2>Artifact score</h2>\n<p>Separate from source. Not blended.</p>\n<h2>Score Breakdown</h2>
   {breakdown_html}
 
   {policy_html}
@@ -746,7 +797,8 @@ def write_reports(
         edges = link(inv.findings, scan_root)
     (out_dir / "cbom.json").write_text(json.dumps(to_cyclonedx(inv, edges=edges), indent=2))
     (out_dir / "results.sarif").write_text(json.dumps(to_sarif(inv), indent=2))
-    (out_dir / "scan-coverage.json").write_text(json.dumps(getattr(inv, 'scan_coverage', {}), indent=2) + "\n")
+    coverage = {**inv.scan_coverage, "visibility": build_visibility(getattr(inv, "scan_coverage", {}), inv.findings)}
+    (out_dir / "scan-coverage.json").write_text(json.dumps(coverage, indent=2) + "\n")
     if edges is not None:
         (out_dir / "graph.json").write_text(json.dumps(edges, indent=2) + "\n")
     (out_dir / "report.html").write_text(to_html(inv, edges=edges))

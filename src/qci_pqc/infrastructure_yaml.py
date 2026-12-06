@@ -11,7 +11,7 @@ import yaml
 from yaml.nodes import MappingNode, Node, ScalarNode, SequenceNode
 
 from . import tls
-from .coverage import skip, used
+from .coverage import inspected, skip, used
 from .models import Finding, QuantumStatus, TlsPolicyEvidence
 
 _TLS_SOCKET = "envoy.transport_sockets.tls"
@@ -60,8 +60,9 @@ class YamlTlsInventory:
         try:
             documents = list(yaml.compose_all(text, Loader=yaml.BaseLoader))
         except (yaml.YAMLError, RecursionError):
-            skip(rel, "YAML could not be parsed for structured infrastructure TLS inspection")
+            skip(rel, "YAML could not be parsed for structured infrastructure TLS inspection", layer="infrastructure")
             return set()
+        inspected("infrastructure", rel)
         current = _YamlFile(self, rel, text.splitlines())
         for document in documents:
             current.kubernetes(document)

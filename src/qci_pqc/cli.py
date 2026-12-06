@@ -24,7 +24,7 @@ from .scoring import compute_readiness, score_scanner
 from .scoresplit import split_scores
 from .graph import link
 from .supplied_sbom import load as load_supplied_sboms
-from .coverage import reset as reset_coverage, skip, summary as coverage_summary
+from .coverage import inspected, reset as reset_coverage, skip, summary as coverage_summary
 from .policy import evaluate_policy, load_accepted_risks, load_policy
 from .reconcile import reconcile
 
@@ -124,7 +124,12 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
         scanners_used = [scanner.name]
 
     for name, reason in skipped_adapters:
-        skip(name, reason)
+        skip(name, reason, layer="external_adapters")
+    for name in scanners_used:
+        if name != "qci-pattern":
+            inspected("external_adapters", name)
+    for scope, _ in sbom_inputs:
+        inspected("supplied_sboms", scope)
 
     if not no_dedupe:
         before = len(all_findings)
@@ -192,6 +197,9 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
     inv.coverage = score_scanner(all_findings)
     inv.readiness_score, inv.priority_findings, inv.readiness_breakdown = compute_readiness(all_findings)
     inv.scan_coverage = coverage_summary()
+    inv.scan_coverage["supplied_sboms"] = [
+        {"app_path": scope, "file": source.name} for scope, source in sorted(sbom_inputs)
+    ]
     # Calibration (only meaningful when scanning the test corpus; harmless otherwise)
     try:
         inv.calibration = run_calibrate(path)
@@ -268,6 +276,7 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
             "report": str(out_path / "report.html"),
             "cbom": str(out_path / "cbom.json"),
             "sarif": str(out_path / "results.sarif"),
+            "scan_coverage": str(out_path / "scan-coverage.json"),
         },
     }
     if ticket_summary is not None:
