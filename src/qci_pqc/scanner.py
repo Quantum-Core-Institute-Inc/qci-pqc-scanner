@@ -8,7 +8,7 @@ from itertools import chain
 from pathlib import Path
 from typing import Iterator
 
-from . import configured, direct_api, ipsec
+from . import configured, direct_api, ipsec, node_cipher
 from . import params, terraform
 from . import tls
 from . import minified
@@ -492,6 +492,12 @@ def scan_path(root: Path) -> Iterator[Finding]:
         if path.suffix.lower() == ".tf" or path.name.lower().endswith(".tf.json"):
             terraform_files[path] = text
         lines = text.splitlines()
+        node_aes_lines = set()
+        for extra in node_cipher.inspect_aes(path, root, text, lines):
+            node_aes_lines.add(extra.evidence_line)
+            finding_id += 1
+            extra.id = f"QCI-{finding_id:04d}"
+            yield extra
         for extra in chain(
             direct_api.inspect_calls(path, root, text, lines),
             configured.inspect_preferences(path, root, text, lines),
@@ -578,6 +584,8 @@ def scan_path(root: Path) -> Iterator[Finding]:
 
             proposal_families = ipsec_families.get(line_no, ())
             for regex, family, status, weak, role in COMPILED:
+                if line_no in node_aes_lines and family == "AES" and regex.pattern.startswith(r"createCipheriv"):
+                    continue
                 if family not in proposal_families and regex.search(code_part):
 
                     # One rule: a name inside a string does not count unless that
