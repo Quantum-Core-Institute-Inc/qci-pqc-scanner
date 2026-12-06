@@ -71,9 +71,17 @@ def add_components_and_links(
             libraries[key] = library_ref
             properties = [
                 {"name": "qci:applicationRef", "value": app_ref},
-                {"name": "qci:dependencyManifest", "value": manifest},
                 {"name": "qci:versionStatus", "value": status},
             ]
+            if manifest:
+                properties.insert(1, {"name": "qci:dependencyManifest", "value": manifest})
+            if supplied := attribution.get("supplied_sbom"):
+                properties.extend([
+                    {"name": "qci:sbomSource", "value": supplied["source"]},
+                    {"name": "qci:sbomSha256", "value": supplied["sha256"]},
+                    {"name": "qci:sbomRootRef", "value": supplied["root_ref"]},
+                    *({"name": "qci:sbomComponentRef", "value": ref} for ref in supplied["component_refs"]),
+                ])
             if version_source:
                 properties.append({"name": "qci:versionSource", "value": version_source})
             purl = f"pkg:pypi/{package}"

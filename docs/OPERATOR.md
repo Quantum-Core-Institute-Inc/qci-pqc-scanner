@@ -97,6 +97,11 @@ For a single checked-in Python `from … import …` that resolves to a wrapper 
 
 The CycloneDX CBOM includes a component for each application boundary. Application dependency entries reference scoped findings and library components. A library with supported attribution uses a `provides` link to the finding. The finding also carries `qci:applicationRef` and, when available, `qci:libraryRef`. The version-bearing library components are scoped to their own application and carry the same version evidence as the graph.
 
+Supply a CycloneDX JSON SBOM for a specific application with `qci-pqc scan ./project --sbom services/billing ./billing.cdx.json`. Repeat `--sbom APPLICATION_DIR FILE` for separate applications and use `.` for the root. The explicit directory selects the application boundary. The SBOM must identify its root in `metadata.component.bom-ref` and list that root's direct dependencies using `dependsOn`. For supported Python calls, a directly referenced PyPI `cryptography` library can provide a version even when the local manifest has only a range or is absent.
+
+A compatible exact version is labeled `supplied`. An exact SBOM version that disagrees with a local pin, lock, or supported version constraint is labeled `conflicting`. Missing, inconsistent, or multiple SBOM versions yield `unknown`. In the last two cases the library is emitted without an exact version. The graph and CBOM preserve the SBOM filename, SHA-256, root reference, and component references. The SBOM describes the scoped input supplied by the operator. Deployed versions require separate evidence. `--supplier-cbom` continues to reconcile crypto inventories.
+
+
 ## OpenSSL builds in filesystem archives
 
 Place a flattened Linux root filesystem tarball under the scan directory. For an ELF executable that imports a versioned OpenSSL ABI, the scan can report the Debian-family package build recorded in the archive. It requires an installed `libssl` package record in `var/lib/dpkg/status`, a matching file in the package ownership list, and one matching ELF library file. The CBOM records the archive, importing executable, ABI, and the package evidence. Missing or conflicting evidence leaves the exact build unknown.
