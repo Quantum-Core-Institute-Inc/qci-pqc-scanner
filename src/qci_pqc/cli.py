@@ -23,6 +23,7 @@ from .calibrate import calibrate as run_calibrate
 from .scoring import compute_readiness, score_scanner
 from .scoresplit import split_scores
 from .graph import link
+from .supplied_sbom import load as load_supplied_sboms
 from .coverage import reset as reset_coverage, skip, summary as coverage_summary
 from .policy import evaluate_policy, load_accepted_risks, load_policy
 from .reconcile import reconcile
@@ -56,6 +57,9 @@ def serve(host: str, port: int, out: str):
 @click.option("--baseline", type=click.Path(path_type=Path), help="Baseline JSON for diff")
 @click.option("--save-baseline", type=click.Path(path_type=Path), help="Write current findings as baseline")
 @click.option("--tickets", is_flag=True, help="Export ready remediation tickets to JSON")
+@click.option("--sbom", "sbom_inputs", multiple=True,
+              type=(str, click.Path(exists=True, dir_okay=False, path_type=Path)),
+              help="Supply CycloneDX JSON for one scan-relative application directory (repeatable).")
 @click.option("--supplier-cbom", type=click.Path(path_type=Path), help="Supplier CycloneDX CBOM to reconcile")
 @click.option("--metadata", type=click.Path(exists=True, dir_okay=False, path_type=Path),
               help="Ownership metadata JSON (owner, system, data_lifetime)")
@@ -67,7 +71,7 @@ def serve(host: str, port: int, out: str):
 @click.option("--accepted-risks", type=click.Path(path_type=Path), help="Accepted-risk JSON with justifications")
 def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
          ignore: Path, baseline: Path, save_baseline: Path, tickets: bool, supplier_cbom: Path,
-         metadata: Path,
+         metadata: Path, sbom_inputs: tuple[tuple[str, Path], ...],
          calibrate: bool, verbose: bool, json_out: bool, reproducible: bool,
          policy: Path, accepted_risks: Path):
     """Scan a directory for cryptographic usage and produce readiness reports."""
@@ -80,6 +84,11 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
             ownership = load_ownership(metadata, path)
         except (OSError, ValueError) as exc:
             raise click.BadParameter(str(exc), param_hint="--metadata") from exc
+
+    try:
+        supplied_sboms = load_supplied_sboms(sbom_inputs, path) if sbom_inputs else None
+    except (OSError, ValueError) as exc:
+        raise click.BadParameter(str(exc), param_hint="--sbom") from exc
 
     adapters = [a.strip() for a in adapter.split(",") if a.strip()]
     status(f"Scanning {path} with adapter(s): {', '.join(adapters)} ...")
@@ -130,7 +139,7 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
 
     # Calibration-only mode: print metrics and exit
     if calibrate:
-        edges = link(all_findings, path)
+        edges = link(all_findings, path, supplied_sboms=supplied_sboms)
         (out_path / "graph.json").write_text(json.dumps(edges, indent=2) + "\n")
         status(f"Dependency graph: {len(edges)} edges")
         metrics = run_calibrate(path)
@@ -170,7 +179,7 @@ def scan(path: Path, out: str, adapter: str, fail_on: str, no_dedupe: bool,
         write_baseline(all_findings, save_baseline)
         status(f"Baseline saved to {save_baseline}")
 
-    edges = link(all_findings, path)
+    edges = link(all_findings, path, supplied_sboms=supplied_sboms)
     if ownership is not None:
         assign_ownership(all_findings, edges, ownership)
 

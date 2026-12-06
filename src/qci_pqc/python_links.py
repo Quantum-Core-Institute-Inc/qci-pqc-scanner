@@ -125,7 +125,7 @@ def _toml(root: Path, relative: Path) -> dict:
         return {}
 
 
-def dependencies(root: Path, app: Path) -> dict[str, dict]:
+def dependencies(root: Path, app: Path, *, include_constraints: bool = False) -> dict[str, dict]:
     """Read only local app manifests. Never inherit another app's versions."""
     requirements = app / "requirements.txt"
     pyproject = app / "pyproject.toml"
@@ -153,11 +153,11 @@ def dependencies(root: Path, app: Path) -> dict[str, dict]:
             name, constraint = match.groups()
             if name.lower() == PACKAGE and not constraint.startswith("@"):
                 pin = PIN.fullmatch(constraint.strip())
-                declarations[name.lower()].append((path, pin[1] if pin else None))
+                declarations[name.lower()].append((path, pin[1] if pin else None, constraint.strip()))
     poetry = _table(_table(_table(project, "tool"), "poetry"), "dependencies")
     for name, spec in poetry.items():
         if name.lower() == PACKAGE and isinstance(spec, str):
-            declarations[name.lower()].append((pyproject, spec if re.fullmatch(VERSION, spec) else None))
+            declarations[name.lower()].append((pyproject, spec if re.fullmatch(VERSION, spec) else None, f"=={spec}" if re.fullmatch(VERSION, spec) else spec))
 
     # Poetry can lock multiple variants. Keep all recorded versions when
     # testing uniqueness, including variants for other Python environments.
@@ -173,7 +173,7 @@ def dependencies(root: Path, app: Path) -> dict[str, dict]:
 
     result = {}
     for name, declared in declarations.items():
-        pins = {pin for _, pin in declared if pin}
+        pins = {pin for _, pin, _ in declared if pin}
         entries = locked[name]
         versions = {str(entry.get("version", "")) for entry in entries}
         version, state, source = None, "unknown", None
@@ -181,7 +181,7 @@ def dependencies(root: Path, app: Path) -> dict[str, dict]:
             candidate = next(iter(versions))
             if re.fullmatch(VERSION, candidate) and (not pins or pins == {candidate}):
                 version, state, source = candidate, "resolved", lockfile
-        elif not entries and len(pins) == 1 and all(pin for _, pin in declared):
+        elif not entries and len(pins) == 1 and all(pin for _, pin, _ in declared):
             version, state = next(iter(pins)), "declared"
             source = declared[0][0]
 
@@ -190,5 +190,8 @@ def dependencies(root: Path, app: Path) -> dict[str, dict]:
             "version": version,
             "version_status": state,
             "version_source": source.as_posix() if source else None,
+            **({"_constraints": [spec for _, _, spec in declared],
+                "_locked": [entry.get("version", "") if not entry.get("source") else "" for entry in entries]}
+               if include_constraints else {}),
         }
     return result

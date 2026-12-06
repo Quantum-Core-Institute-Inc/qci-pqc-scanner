@@ -10,6 +10,7 @@ import tokenize
 from .image_dpkg import DPKG_STATUS
 from .models import Finding
 from .python_links import dependencies, python_calls
+from .supplied_sbom import combine
 
 # Lockfiles can be shared across a workspace. A package or build manifest
 # identifies a boundary even when its dependencies are resolved elsewhere.
@@ -20,7 +21,9 @@ APP_MANIFESTS = (
 )
 
 
-def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = True) -> list[dict]:
+def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = True,
+         supplied_sboms: dict[Path, dict] | None = None) -> list[dict]:
+    supplied_sboms = supplied_sboms or {}
     app = root.name
     base = root.resolve() if discover_boundaries else None
 
@@ -35,7 +38,8 @@ def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = Tru
     @cache
     def boundary(directory: Path) -> tuple[Path, Path | None]:
         for ancestor in (directory, *directory.parents):
-            if (marker := manifest(ancestor)) is not None:
+            marker = manifest(ancestor)
+            if marker is not None or ancestor in supplied_sboms:
                 return ancestor, marker
         return Path("."), None
 
@@ -52,7 +56,7 @@ def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = Tru
 
     @cache
     def app_dependencies(directory: Path) -> dict[str, dict]:
-        return dependencies(base, directory)
+        return dependencies(base, directory, include_constraints=directory in supplied_sboms)
 
     @cache
     def local_module(evidence_dir: Path, directory: Path, package: str) -> bool:
@@ -80,7 +84,7 @@ def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = Tru
         attribution = None
         wrapper = f.python_wrapper
         if (
-            base is not None and ".." not in evidence.parts and marker is not None
+            base is not None and ".." not in evidence.parts and (marker is not None or app_path in supplied_sboms)
             and evidence.suffix == ".py"
         ):
             use = None
@@ -92,10 +96,14 @@ def link(findings: list[Finding], root: Path, *, discover_boundaries: bool = Tru
             if use:
                 package, api, import_line = use
                 record = app_dependencies(app_path).get(package)
+                supplied = supplied_sboms.get(app_path, {}).get(package)
+                if supplied is not None:
+                    record = combine(record, supplied)
                 if record is not None and not local_module(evidence.parent, app_path, package):
                     attribution = {
                         "package": package, "api": api, "import_line": import_line,
-                        "call_line": f.evidence_line, **record,
+                        "call_line": f.evidence_line,
+                        **{key: value for key, value in record.items() if not key.startswith("_")},
                     }
         edges.append({
             "finding": f.family,
