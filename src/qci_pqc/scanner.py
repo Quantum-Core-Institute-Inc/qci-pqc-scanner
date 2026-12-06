@@ -4,10 +4,11 @@ Covers common APIs in Python, JavaScript, Java, Go, and config files.
 
 import hashlib
 import re
+from itertools import chain
 from pathlib import Path
 from typing import Iterator
 
-from . import direct_api, ipsec
+from . import configured, direct_api, ipsec
 from . import params
 from . import tls
 from . import minified
@@ -99,7 +100,7 @@ PATTERNS = [
     (r"SHA512\.Create", "SHA-512", QuantumStatus.SAFE_SYMMETRIC, False, "hash"),
     # === Rust ===
     (r"RsaPrivateKey::new|rsa::RsaPrivateKey", "RSA", QuantumStatus.VULNERABLE, False, "keygen"),
-    (r"P256|p256::SecretKey|ecdsa::SigningKey", "ECDSA", QuantumStatus.VULNERABLE, False, "sign"),
+    (r"(?<![A-Za-z0-9])P256(?![A-Za-z0-9])|p256::SecretKey|ecdsa::SigningKey", "ECDSA", QuantumStatus.VULNERABLE, False, "sign"),
     (r"Aes256Gcm|Aes128Gcm|aes_gcm::", "AES", QuantumStatus.SAFE_SYMMETRIC, False, "cipher"),
     (r"ring::signature::Ed25519KeyPair|ed25519_dalek", "Ed25519", QuantumStatus.VULNERABLE, False, "sign"),
     # === Go stdlib ===
@@ -255,8 +256,8 @@ PATTERNS = [
 
     # Classical companions on the same hybrid/config line
     (r"ssl_ecdh_curve\s+\S*X25519(?:[:\s;]|$)", "X25519", QuantumStatus.VULNERABLE, False, "kex"),
-    (r"ssl_ecdh_curve\s+.*prime256v1|Groups\s*=\s*.*prime256v1|secp256r1", "ECC-P-256", QuantumStatus.VULNERABLE, False, "kex"),
-    (r"Groups\s*=\s*.*secp384r1|ssl_ecdh_curve\s+.*secp384r1", "ECC-P-384", QuantumStatus.VULNERABLE, False, "kex"),
+    (r"ssl_ecdh_curve\s+.*prime256v1|Groups\s*=\s*.*prime256v1|\bsecp256r1\b", "ECC-P-256", QuantumStatus.VULNERABLE, False, "kex"),
+    (r"Groups\s*=\s*.*\bsecp384r1\b|ssl_ecdh_curve\s+.*\bsecp384r1\b", "ECC-P-384", QuantumStatus.VULNERABLE, False, "kex"),
     # === PQC / Hybrid (NIST FIPS 203/204/205 + others) ===
     # ML-KEM (FIPS 203, formerly Kyber)
     (r"\bml-?kem-?512\b|\bkyber512\b", "ML-KEM-512", QuantumStatus.PQC, False, "kem"),
@@ -489,7 +490,10 @@ def scan_path(root: Path) -> Iterator[Finding]:
             continue
 
         lines = text.splitlines()
-        for extra in direct_api.inspect_calls(path, root, text, lines):
+        for extra in chain(
+            direct_api.inspect_calls(path, root, text, lines),
+            configured.inspect_preferences(path, root, text, lines),
+        ):
             finding_id += 1
             extra.id = f"QCI-{finding_id:04d}"
             yield extra
