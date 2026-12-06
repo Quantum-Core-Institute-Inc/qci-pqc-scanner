@@ -28,15 +28,17 @@ def add_components_and_links(
         row = rows_by_ref.get(finding_ref)
         app_path = row["app_path"] if row else "."
         if app_path not in applications:
-            app_ref = reserve(stable_ref("application", project, app_path))
+            kind = row.get("app_kind", "application")
+            app_ref = reserve(stable_ref(kind, project, app_path))
             applications[app_path] = app_ref
             components.append({
-                "type": "application",
+                "type": kind,
                 "bom-ref": app_ref,
                 "name": row["app"],
                 "properties": [
                     {"name": "qci:applicationPath", "value": app_path},
-                    {"name": "qci:applicationManifest", "value": row["app_manifest"]},
+                    *([{"name": "qci:applicationManifest", "value": row["app_manifest"]}]
+                      if row["app_manifest"] else []),
                 ],
             })
             depends_on[project].append(app_ref)

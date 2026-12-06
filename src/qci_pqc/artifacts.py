@@ -6,7 +6,9 @@ those. The finding names the class and the algorithm string.
 
 from __future__ import annotations
 
+from copy import copy
 import io
+import posixpath
 import re
 import struct
 import tarfile
@@ -17,6 +19,7 @@ from pathlib import Path
 from .models import Finding, QuantumStatus
 from . import classfile
 from . import native
+from .image_dpkg import OPENSSL_ABI, elf_identity, openssl_image_evidence
 from .certs import DER_CERT_SUFFIXES, inspect_pem
 from .coverage import is_binary,  skip, used
 
@@ -85,7 +88,7 @@ def _pe_imports(data: bytes) -> list[str]:
         return []
 
 
-def _elf_needed(data: bytes) -> list[str]:
+def _elf_needed(data: bytes, *, require_load_mapping: bool = False) -> list[str]:
     """DT_NEEDED names from an ELF. Empty if it is not one."""
     if data[:4] != b"\x7fELF" or len(data) < 64:
         return []
@@ -103,6 +106,23 @@ def _elf_needed(data: bytes) -> list[str]:
             phnum = struct.unpack_from(e + "H", data, 44)[0]
     except Exception:
         return []
+    phsize = 56 if bits == 64 else 32
+    if require_load_mapping and (
+        not elf_identity(data) or phnum > 4096 or phentsize < phsize
+        or phoff + phentsize * phnum > len(data)
+    ):
+        return []
+    loads = []
+    if require_load_mapping:
+        for n in range(phnum):
+            off = phoff + n * phentsize
+            if struct.unpack_from(e + "I", data, off)[0] == 1:  # PT_LOAD
+                if bits == 64:
+                    file_off, address, _, size = struct.unpack_from(e + "4Q", data, off + 8)
+                else:
+                    file_off, address, _, size = struct.unpack_from(e + "4I", data, off + 4)
+                if file_off + size <= len(data):
+                    loads.append((file_off, address, size))
     needed = []
     for n in range(phnum):
         off = phoff + n * phentsize
@@ -117,11 +137,18 @@ def _elf_needed(data: bytes) -> list[str]:
             dyn_off = struct.unpack_from(e + "I", data, off + 4)[0]
         # Walk dynamic entries for DT_STRTAB then DT_NEEDED. Two passes.
         strtab = 0
+        strsize = 0
         entries = []
         i = dyn_off
         step = 16 if bits == 64 else 8
+        dynamic_end = len(data)
+        if require_load_mapping:
+            size = struct.unpack_from(e + ("Q" if bits == 64 else "I"), data, off + (32 if bits == 64 else 16))[0]
+            if not size or dyn_off + size > len(data):
+                return []
+            dynamic_end = dyn_off + size
         for _ in range(4096):
-            if i + step > len(data):
+            if i + step > dynamic_end:
                 break
             tag = struct.unpack_from(e + ("q" if bits == 64 else "i"), data, i)[0]
             val = struct.unpack_from(e + ("Q" if bits == 64 else "I"), data, i + (8 if bits == 64 else 4))[0]
@@ -131,11 +158,24 @@ def _elf_needed(data: bytes) -> list[str]:
                 strtab = val
             if tag == 1:
                 entries.append(val)
+            if tag == 10:
+                strsize = val
             i += step
         if not strtab:
             break
+        limit = len(data)
+        if require_load_mapping:
+            locations = {
+                file_off + strtab - address
+                for file_off, address, size in loads
+                if strsize and address <= strtab and strtab + strsize <= address + size
+            }
+            if len(locations) != 1:
+                return []
+            (strtab,) = locations
+            limit = strtab + strsize
         for val in entries:
-            end = data.find(b"\x00", strtab + val)
+            end = data.find(b"\x00", strtab + val, limit)
             if end > strtab + val:
                 needed.append(data[strtab + val:end].decode("utf-8", errors="replace"))
         break
@@ -370,13 +410,16 @@ def _findings(data: bytes, rel: str, jar: str = "") -> list[Finding]:
 
 
 
+_PRINTABLE_BYTES = bytes(value if 32 <= value < 127 else 10 for value in range(256))
+
+
 def scan_binary_strings(path: Path, root: Path) -> list[Finding]:
     """Printable strings in a binary. Long algorithm names only, so DH does not match."""
     try:
         data = path.read_bytes()
     except Exception:
         return []
-    text = "".join(chr(b) if 32 <= b < 127 else "\n" for b in data)
+    text = data.translate(_PRINTABLE_BYTES).decode("ascii")
     rel = str(path.relative_to(root))
     out = []
     for pat, fam, status, role in STRINGS:
@@ -534,15 +577,27 @@ def scan_artifacts(root: Path) -> list[Finding]:
 IMAGE_SUFFIXES = {".tar", ".tgz"}
 
 
-def _scan_tree(root: Path, label: str) -> list[Finding]:
+def _scan_tree(root: Path, label: str, *, flat_image: bool = False) -> list[Finding]:
     """Certs, configs, and class files inside an extracted image."""
     out = []
+    library_paths = []
+    imports = []
     for path in root.rglob("*"):
         if not path.is_file():
             continue
-        rel = f"{label}:{path.relative_to(root)}"
+        relative = path.relative_to(root)
+        rel = f"{label}:{relative.as_posix()}"
+        with path.open("rb") as stream:
+            header = stream.read(40)
+            if flat_image and OPENSSL_ABI.fullmatch(path.name):
+                library_paths.append(relative)
+            elif flat_image and (identity := elf_identity(header)) and ".so" not in path.name:
+                stream.seek(0)
+                for abi in dict.fromkeys(_elf_needed(stream.read(), require_load_mapping=True)):
+                    if OPENSSL_ABI.fullmatch(abi):
+                        imports.append((relative, abi, identity))
         suffix = path.suffix.lower()
-        if suffix in DER_CERT_SUFFIXES | {".pem"} or "BEGIN" in path.read_bytes()[:40].decode("latin-1", errors="ignore"):
+        if suffix in DER_CERT_SUFFIXES | {".pem"} or b"BEGIN" in header:
             try:
                 for f in inspect_pem(path, root, binary=suffix in DER_CERT_SUFFIXES and is_binary(path)):
                     f.evidence_path = rel
@@ -566,12 +621,45 @@ def _scan_tree(root: Path, label: str) -> list[Finding]:
                     confidence=0.7,
                     notes=f"Config inside image {label}.",
                 ))
-    out.extend(scan_artifacts(root))
+    artifacts = scan_artifacts(root)
+    image_findings = openssl_image_evidence(root.resolve(), label, library_paths, imports)
+    linked = {(consumer.as_posix(), evidence.abi) for consumer, evidence in image_findings}
+    for f in artifacts:
+        if (f.evidence_path, f.evidence_snippet.rsplit(" needs ", 1)[-1]) in linked:
+            continue
+        if flat_image and f.family == "OpenSSL" and OPENSSL_ABI.fullmatch(f.evidence_snippet):
+            # An ABI filename does not establish the distribution package version.
+            f.parameter_set = None
+            f.notes = "OpenSSL library file inside a flattened image."
+        out.append(f)
+    for consumer, evidence in image_findings:
+        out.append(Finding(
+            id=f"ART-IMAGE-{consumer}-{evidence.abi}",
+            evidence_path=f"{label}:{consumer.as_posix()}",
+            evidence_line=0,
+            evidence_snippet=f"{consumer.name} needs {evidence.abi}",
+            family="OpenSSL",
+            quantum_status=QuantumStatus.VULNERABLE,
+            role="library",
+            source_scanner="qci-artifact",
+            confidence=0.7,
+            notes="ELF dependency inside a flattened image.",
+            image_library=evidence,
+        ))
     for f in out:
-        if not str(f.evidence_path).startswith(label):
+        if not str(f.evidence_path).startswith(f"{label}:"):
             f.evidence_path = f"{label}:{f.evidence_path}"
             f.source_scanner = "qci-artifact"
     return out
+
+
+def _image_filter(member: tarfile.TarInfo, dest: str) -> tarfile.TarInfo | None:
+    if member.issym() and member.linkname.startswith("/"):
+        # Interpret absolute rootfs symlinks inside the image, never on the host.
+        target = posixpath.normpath("/" + member.linkname.lstrip("/")).lstrip("/")
+        member = copy(member)
+        member.linkname = posixpath.relpath(target or ".", posixpath.dirname(member.name) or ".")
+    return tarfile.data_filter(member, dest)
 
 
 def scan_images(root: Path) -> list[Finding]:
@@ -598,12 +686,14 @@ def scan_images(root: Path) -> list[Finding]:
                     if sum(m.size for m in tf.getmembers()) > MAX_ARCHIVE_BYTES or any(m.size > MAX_ARCHIVE_BYTES for m in tf.getmembers()):
                         skip(str(path.relative_to(root)), "archive over 50 MB")
                         continue
-                    tf.extractall(dest, filter="data")
+                    tf.extractall(dest, filter=_image_filter)
                 # Docker save: layers are nested tars.
-                for layer in dest.rglob("*.tar"):
+                layers = list(dest.rglob("*.tar"))
+                for layer in layers:
                     with tarfile.open(layer) as inner:
                         inner.extractall(dest / "layers", filter="data")
-                findings.extend(_scan_tree(dest, path.name))
+                flat = not layers and not any((dest / name).exists() for name in ("manifest.json", "oci-layout"))
+                findings.extend(_scan_tree(dest, path.relative_to(root).as_posix(), flat_image=flat))
         except Exception:
             skip(str(path.relative_to(root)), "corrupt archive")
             continue

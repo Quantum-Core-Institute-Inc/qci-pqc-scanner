@@ -10,6 +10,7 @@ from . import __version__
 import re
 from .cbom_graph import add_components_and_links, stable_ref
 from .graph import link
+from .image_dpkg import DPKG_STATUS
 from .models import Inventory, QuantumStatus
 
 
@@ -121,6 +122,7 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
                 finding.family, finding.role, finding.parameter_set, finding.source_scanner,
                 finding.certificate.fingerprint if finding.certificate else None,
                 finding.certificate_role,
+                *([finding.image_library.abi] if finding.image_library else []),
             )
         ref = reserve(preferred)
         f = replace(finding, id=ref) if ref != finding.id else finding
@@ -297,6 +299,21 @@ def to_cyclonedx(inv: Inventory, *, edges: list[dict] | None = None) -> dict:
             }
             if f.parameter_set:
                 lib["version"] = f.parameter_set
+            if image := f.image_library:
+                lib["properties"] = [
+                    {"name": "qci:imageArchive", "value": image.archive},
+                    {"name": "qci:libraryAbi", "value": image.abi},
+                    {"name": "qci:versionStatus", "value": "observed" if image.version else "unknown"},
+                ]
+                if image.version:
+                    lib["version"] = image.version
+                    lib["properties"].extend([
+                        {"name": "qci:packageName", "value": image.package},
+                        {"name": "qci:packageArchitecture", "value": image.architecture},
+                        {"name": "qci:libraryPath", "value": image.library_path},
+                        {"name": "qci:versionSource", "value": DPKG_STATUS.as_posix()},
+                        {"name": "qci:packageOwnershipSource", "value": image.ownership_source},
+                    ])
             purl = (f.notes or "").split()[0] if (f.notes or "").startswith("pkg:") else ""
             if purl:
                 lib["purl"] = purl
@@ -531,7 +548,7 @@ def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
         edges = link(inv.findings, Path(inv.project or "app"), discover_boundaries=False)
     graph_rows = []
     for edge in edges[:200]:
-        attribution = edge.get("library_attribution")
+        attribution = edge.get("library_attribution") or edge.get("image_library_evidence")
         version = "—"
         if attribution:
             version = attribution["version_status"]
