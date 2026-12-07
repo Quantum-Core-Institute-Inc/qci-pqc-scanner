@@ -568,10 +568,28 @@ def _visibility_html(visibility: dict) -> str:
 """
 
 
+
+def _lifetime_days(value: str) -> int:
+    """Parse a duration like '7 years' into days. Empty is zero."""
+    import re
+    m = re.fullmatch(r"(\d+)\s*(year|month|day)s?", (value or "").strip().lower())
+    if not m:
+        return 0
+    n = int(m.group(1))
+    return n * {"year": 365, "month": 30, "day": 1}[m.group(2)]
+
+
+def _harvest_rank(finding) -> tuple:
+    """Longer-lived confidentiality first. Key exchange before signatures."""
+    role = (getattr(finding, "role", "") or "").lower()
+    role_rank = 0 if role in {"kem", "kex", "encrypt"} else 1 if role == "sign" else 2
+    return (-_lifetime_days(getattr(finding, "data_lifetime", "")), role_rank)
+
+
 def to_html(inv: Inventory, *, edges: list[dict] | None = None) -> str:
     """Self-contained HTML report."""
     findings_rows = ""
-    for f in inv.findings:
+    for f in sorted(inv.findings, key=_harvest_rank):
         status_class = {
             QuantumStatus.VULNERABLE: "vulnerable",
             QuantumStatus.WEAK: "weak",
