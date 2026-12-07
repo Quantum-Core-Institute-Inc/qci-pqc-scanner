@@ -23,7 +23,8 @@
 - A **readiness score** with a transparent formula
 - A **CycloneDX 1.6 CBOM** (schema-validated)
 - **SARIF 2.1.0** for CI integration
-- A self-contained **HTML report** with prioritization, timelines, and recommendations
+- A self-contained **HTML report** with prioritization, timelines, and recommendations. Findings are ordered by data lifetime, key exchange above signatures.
+- A **MIGRATION.md** that splits classical, hybrid, and post-quantum, and names key establishment and signatures apart
 - **Evidence artifacts** (manifest with ruleset hash, optional ticket export)
 
 It is designed to support NIST IR 8547 transition planning and FIPS 203/204/205 adoption.
