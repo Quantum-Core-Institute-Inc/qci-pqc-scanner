@@ -1,11 +1,7 @@
-"""Reconcile a scan with a supplier CycloneDX CBOM."""
-
-from __future__ import annotations
+"""Compare what the scanner found with what an imported CBOM declares."""
 
 import json
 from pathlib import Path
-
-from .models import Finding
 
 
 def _names(cbom: dict) -> set[str]:
@@ -24,13 +20,19 @@ def _names(cbom: dict) -> set[str]:
     return out
 
 
-def reconcile(findings: list[Finding], supplier: Path) -> dict:
-    cbom = json.loads(supplier.read_text())
-    theirs = _names(cbom)
-    ours = {f.family.upper() for f in findings if f.family}
+def reconcile(scanned, imported) -> dict:
+    """Compare sets of names or scan findings against a supplier CBOM."""
+    if isinstance(imported, Path):
+        theirs = _names(json.loads(imported.read_text()))
+        ours = {f.family.upper() for f in scanned if f.family}
+        return {
+            "supplier": imported.name,
+            "in_both": sorted(ours & theirs),
+            "only_in_supplier": sorted(theirs - ours),
+            "only_in_scan": sorted(ours - theirs),
+        }
     return {
-        "supplier": supplier.name,
-        "in_both": sorted(ours & theirs),
-        "only_in_supplier": sorted(theirs - ours),
-        "only_in_scan": sorted(ours - theirs),
+        "both": sorted(scanned & imported),
+        "scan_only": sorted(scanned - imported),
+        "import_only": sorted(imported - scanned),
     }

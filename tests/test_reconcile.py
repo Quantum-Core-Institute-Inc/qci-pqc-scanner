@@ -1,9 +1,17 @@
 import json
-from pathlib import Path
+
 from click.testing import CliRunner
+
 from qci_pqc.cli import cli
 from qci_pqc.models import Finding, QuantumStatus
 from qci_pqc.reconcile import reconcile
+
+
+def test_reconcile_splits_three_ways():
+    got = reconcile({"RSA", "AES"}, {"RSA", "ML-DSA"})
+    assert got["both"] == ["RSA"]
+    assert got["scan_only"] == ["AES"]
+    assert got["import_only"] == ["ML-DSA"]
 
 
 def test_reconcile_names_the_gap(tmp_path):
@@ -13,9 +21,10 @@ def test_reconcile_names_the_gap(tmp_path):
                         family="RSA", quantum_status=QuantumStatus.VULNERABLE, role="sign",
                         source_scanner="qci", confidence=0.8)]
     result = reconcile(findings, supplier)
+    assert result["supplier"] == "supplier.json"
     assert result["in_both"] == ["RSA"]
     assert result["only_in_supplier"] == ["ML-KEM"]
-    assert "RSA" not in result["only_in_scan"]
+    assert result["only_in_scan"] == []
 
 
 def test_scan_writes_supplier_reconciliation(tmp_path):
