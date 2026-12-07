@@ -806,6 +806,40 @@ code {{ background: #f4f4f4; padding: 2px 4px; border-radius: 3px; }}
 </html>"""
 
 
+
+def to_migration(inv) -> str:
+    """What is still classical, what is hybrid, what is post-quantum."""
+    groups = {"classical": [], "hybrid": [], "post-quantum": [], "symmetric": []}
+    for f in inv.findings:
+        st = f.quantum_status.value
+        if st in ("vulnerable", "weak"):
+            groups["classical"].append(f)
+        elif st == "hybrid":
+            groups["hybrid"].append(f)
+        elif st == "pqc":
+            groups["post-quantum"].append(f)
+        elif st == "safe_symmetric":
+            groups["symmetric"].append(f)
+    lines = ["# Migration record", "",
+             "What the scan found. It does not change code.", "",
+             "## Roles", "",
+             role_summary(inv), "",
+             "Key establishment and signatures are named apart. If they differ, the line says so.", ""]
+    for name, items in groups.items():
+        lines.append(f"## {name.title()} ({len(items)})")
+        lines.append("")
+        if not items:
+            lines.append("None.")
+            lines.append("")
+            continue
+        for f in items:
+            role = f" [{f.role}]" if f.role else ""
+            lines.append(f"- {f.family}{role} — {f.evidence_path}:{f.evidence_line or '?'}")
+        lines.append("")
+    lines.append("Symmetric algorithms are not a quantum emergency. They are listed so the record is complete.")
+    return "\n".join(lines) + "\n"
+
+
 def write_reports(
     inv: Inventory, out_dir: Path, *,
     scan_root: Path | None = None, edges: list[dict] | None = None,
@@ -820,3 +854,4 @@ def write_reports(
     if edges is not None:
         (out_dir / "graph.json").write_text(json.dumps(edges, indent=2) + "\n")
     (out_dir / "report.html").write_text(to_html(inv, edges=edges))
+    (out_dir / "MIGRATION.md").write_text(to_migration(inv))
