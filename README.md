@@ -26,6 +26,8 @@
 - A self-contained **HTML report** with prioritization, timelines, and recommendations. Findings are ordered by data lifetime, key exchange above signatures.
 - A **MIGRATION.md** that splits classical, hybrid, and post-quantum, and names key establishment and signatures apart
 - **Evidence artifacts** (manifest with ruleset hash, optional ticket export)
+- **CBOM import and reconciliation.** Read a CycloneDX CBOM another tool produced and compare it with the scan: both, only in the scan, only in the import
+- **Dependency linking.** A finding names the library whose manifest is nearest
 
 It is designed to support NIST IR 8547 transition planning and FIPS 203/204/205 adoption.
 
