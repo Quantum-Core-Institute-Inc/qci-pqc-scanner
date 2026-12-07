@@ -4,6 +4,7 @@ Release summaries are listed newest first. Select a linked version for its full 
 
 | Version | Summary |
 | --- | --- |
+| [3.1.0](docs/releases/v3.1.0.md) | CBOM import, reconciliation, dependency linking, and a migration record. |
 | [3.0.0](docs/releases/v3.0.0.md) | Scan visibility, shared Python wrapper attribution, supplied SBOM evidence, and expanded AWS TLS policy mappings. |
 | [2.8.0](docs/releases/v2.8.0.md) | TLS policies in checked-in Terraform, Kubernetes, and Envoy infrastructure. |
 | [2.7.0](docs/releases/v2.7.0.md) | Application ownership and remediation ticket readiness. |

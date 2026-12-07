@@ -7,7 +7,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CycloneDX 1.6](https://img.shields.io/badge/CycloneDX-1.6-green.svg)](https://cyclonedx.org/)
 
-**Version:** 3.0.0
+**Version:** 3.1.0
+
+**3.1.0** imports a CycloneDX CBOM, reconciles it with the scan, links a finding to its dependency, and writes a migration record. Release notes: [v3.1.0](docs/releases/v3.1.0.md).
 
 **3.0.0** adds scan visibility, shared Python wrapper attribution, application-scoped SBOM evidence, and expanded AWS TLS policy mappings. See the [3.0.0 release notes](docs/releases/v3.0.0.md) and the [changelog](CHANGELOG.md).
 
