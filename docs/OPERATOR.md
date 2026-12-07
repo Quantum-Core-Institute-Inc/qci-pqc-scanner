@@ -218,3 +218,17 @@ For Envoy, the scanner reads downstream TLS contexts in static listener filter c
 Infrastructure findings inherit ownership from the same application boundary shown in the dependency graph. The JSON and CBOM carry the resource, field, policy or reference, resolution, and available source locations. The HTML Findings table shows those details alongside ownership and missing ticket fields.
 
 When a weak or vulnerable infrastructure finding has all three required ownership fields, its ticket description includes the finding ID, resource and field, policy or reference, and supporting locations. Match that ID to `findings.json`, the HTML table, or the CBOM property `qci:findingId`. Pending findings remain in the inventory with their missing fields.
+
+## Import and reconcile
+
+Read a CycloneDX CBOM another tool produced and compare it with the scan.
+
+| Set | What it means |
+|-----|---------------|
+| Both | The scanner and the imported CBOM agree. |
+| Only in the scan | Found in the files, not declared. |
+| Only in the import | Declared, not found in the files. |
+
+A difference is a question, not a finding. An imported CBOM is a claim. The scan is what the files contain.
+
+A finding also names the library whose manifest is nearest, so a use is tied to the dependency that provides it.
