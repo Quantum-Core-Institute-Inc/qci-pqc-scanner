@@ -11,3 +11,12 @@ def test_migration_splits_by_status():
     assert "## Hybrid (1)" in md
     assert "RSA [sign]" in md
     assert "X25519MLKEM768 [kem]" in md
+
+def test_migration_names_the_roles():
+    inv = Inventory(project="test", findings=[
+        Finding(id="1", family="X25519MLKEM768", quantum_status=QuantumStatus.HYBRID, evidence_path="a.conf", evidence_line=1, evidence_snippet="kex", role="kem"),
+        Finding(id="2", family="RSA", quantum_status=QuantumStatus.VULNERABLE, evidence_path="b.py", evidence_line=2, evidence_snippet="sig", role="sign"),
+    ])
+    md = to_migration(inv)
+    assert "## Roles" in md
+    assert "The two roles differ." in md
