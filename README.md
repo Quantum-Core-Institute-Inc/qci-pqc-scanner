@@ -26,7 +26,7 @@
 - A **CycloneDX 1.6 CBOM** (schema-validated)
 - **SARIF 2.1.0** for CI integration
 - A self-contained **HTML report** with prioritization, timelines, and recommendations. Findings are ordered by data lifetime, key exchange above signatures.
-- A **MIGRATION.md** that splits classical, hybrid, and post-quantum, and names key establishment and signatures apart
+- A **MIGRATION.md** that splits classical, hybrid, and post-quantum, names key establishment and signatures apart, and cites the CISA product-category list
 - **Evidence artifacts** (manifest with ruleset hash, optional ticket export)
 - **CBOM import and reconciliation.** Read a CycloneDX CBOM another tool produced and compare it with the scan: both, only in the scan, only in the import
 - **Dependency linking.** A finding names the library whose manifest is nearest
