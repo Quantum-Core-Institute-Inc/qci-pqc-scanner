@@ -40,12 +40,12 @@ It is designed to support NIST IR 8547 transition planning and FIPS 203/204/205 
 
 ## Quick start
 
-With Python 3.10 or later, download the wheel and `SHA256SUMS` from the [latest GitHub release](https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner/releases/latest). [Verify the wheel checksum](docs/OPERATOR.md#1-download-and-verify-the-wheel), then run the following in the folder where you saved it. The example uses the v3.0.0 wheel.
+With Python 3.10 or later, download the wheel and `SHA256SUMS` from the [latest GitHub release](https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner/releases/latest). [Verify the wheel checksum](docs/OPERATOR.md#1-download-and-verify-the-wheel), then run the following in the folder where you saved it. The example uses the v3.1.0 wheel.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install "./qci_pqc_scan-3.0.0-py3-none-any.whl[x509]"
+python -m pip install "./qci_pqc_scan-3.1.0-py3-none-any.whl[x509]"
 qci-pqc --version
 qci-pqc scan "/path/to/your/project" --out "./qci-scan-results"
 ```
@@ -239,7 +239,7 @@ src/qci_pqc/
 
 ### On the QCI CBOM Benchmark
 
-QCI scanner [v3.0.0](https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner/releases/tag/v3.0.0) was measured using the internal adapter on [CBOM Benchmark 2.6.10](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark/tree/v2.6.10). These results are from a local replay of the public corpus.
+QCI scanner [v3.1.0](https://github.com/Quantum-Core-Institute-Inc/qci-pqc-scanner/releases/tag/v3.1.0) was measured using the internal adapter on [CBOM Benchmark 2.6.10](https://github.com/Quantum-Core-Institute-Inc/CBOM-Benchmark/tree/v2.6.10). These results are from a local replay of the public corpus.
 
 | Metric | Value |
 | --- | --- |
@@ -255,7 +255,7 @@ Benchmark 2.6.10 includes the [fixture-scoring correction](https://github.com/Qu
 
 ### Bundled calibration
 
-The bundled `tests/corpus` suite is a development check. See the [calibration report](docs/CALIBRATION.md) for the v3.0.0 run, its scoring rules, and historical results. See [scanner limitations](docs/LIMITATIONS.md) for coverage boundaries.
+The bundled `tests/corpus` suite is a development check. See the [calibration report](docs/CALIBRATION.md) for the v3.1.0 run, its scoring rules, and historical results. See [scanner limitations](docs/LIMITATIONS.md) for coverage boundaries.
 
 ---
 
