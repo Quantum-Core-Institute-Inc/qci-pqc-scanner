@@ -824,7 +824,9 @@ def to_migration(inv) -> str:
              "What the scan found. It does not change code.", "",
              "## Roles", "",
              role_summary(inv), "",
-             "Key establishment and signatures are named apart. If they differ, the line says so.", ""]
+             "Key establishment and signatures are named apart. If they differ, the line says so.", "",
+             "CISA notes that most product categories have post-quantum key establishment and not yet post-quantum signatures. The roles above say which this codebase has.",
+             "Source: CISA, Product Categories for Technologies That Use Post-Quantum Cryptography Standards, January 2026.", ""]
     for name, items in groups.items():
         lines.append(f"## {name.title()} ({len(items)})")
         lines.append("")
