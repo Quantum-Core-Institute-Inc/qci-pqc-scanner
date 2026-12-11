@@ -167,7 +167,7 @@ def test_scan_resolves_each_field_on_the_exact_application_boundary(tmp_path):
             assert properties[f"qci:{name}"] == (finding[field] or "")
             source = finding["ownership_sources"][field]
             assert properties.get(f"qci:{name}Source") == source
-            value = html.escape(finding[field] or "—")
+            value = html.escape(finding[field] or "unassigned")
             if source:
                 assert f'<td title="{html.escape(source)}">{value}</td>' in markup
             else:
