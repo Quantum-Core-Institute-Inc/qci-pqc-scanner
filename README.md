@@ -39,6 +39,10 @@
 - A **one-page summary.** Vulnerable count, the nearest deadline, and what is unassigned
 - A **diff against the last scan.** New, resolved, and unchanged
 - A **2030 deadline** on RSA and elliptic curve, per NIST IR 8547. A finding with no owner says unassigned
+- An **expiry alert.** A certificate expiring within 90 days is flagged
+- A **change type.** A finding is labeled config, source, or artifact
+- A **NIST control.** A family maps to IR 8547 or SP 800-131A
+- **Scan gaps.** What the scan did not read, with the reason
 
 It is designed to support NIST IR 8547 transition planning and FIPS 203/204/205 adoption.
 

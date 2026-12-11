@@ -244,3 +244,12 @@ A finding also names the library whose manifest is nearest, so a use is tied to 
 | Version | A library with no version says unknown. |
 
 An expired exception fails the build.
+
+## Expiry, change type, and controls
+
+| Output | What it says |
+|--------|--------------|
+| Expiry alert | A certificate expiring within 90 days is flagged. |
+| Change type | Config, source, or artifact. A config change does not need a release. |
+| NIST control | RSA and elliptic curve map to IR 8547. MD5, SHA-1, and DES map to SP 800-131A. |
+| Scan gaps | What the scan did not read, with the reason. Empty says none. |
