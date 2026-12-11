@@ -4,6 +4,7 @@ Release summaries are listed newest first. Select a linked version for its full 
 
 | Version | Summary |
 | --- | --- |
+| [3.1.4](docs/releases/v3.1.4.md) | Migration path, coverage, effort, quantum level, remediation, NIST level, and harvest-now-decrypt-later. |
 | [3.1.3](docs/releases/v3.1.3.md) | Expiry alerts, change type, NIST controls, and scan gaps. |
 | [3.1.2](docs/releases/v3.1.2.md) | One-page summary, scan diff, and expired-exception lock. |
 | [3.1.1](docs/releases/v3.1.1.md) | Unknown versions, unassigned owners, and NIST deadlines. |

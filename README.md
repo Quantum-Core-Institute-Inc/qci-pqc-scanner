@@ -7,7 +7,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CycloneDX 1.6](https://img.shields.io/badge/CycloneDX-1.6-green.svg)](https://cyclonedx.org/)
 
-**Version:** 3.1.3
+**Version:** 3.1.4
+
+**3.1.4** names what replaces a classical algorithm, reports coverage as a number, estimates effort from the change type, names the quantum level, proves a finding is gone, names the NIST security level, and flags data that outlives its deadline. Release notes: [v3.1.4](docs/releases/v3.1.4.md).
 
 **3.1.3** flags certificates expiring within 90 days, labels a finding as config, source, or artifact, maps a family to its NIST control, and names what the scan did not read. Release notes: [v3.1.3](docs/releases/v3.1.3.md).
 
@@ -43,6 +45,13 @@
 - A **change type.** A finding is labeled config, source, or artifact
 - A **NIST control.** A family maps to IR 8547 or SP 800-131A
 - **Scan gaps.** What the scan did not read, with the reason
+- A **migration path.** RSA says ML-KEM-768 or ML-DSA-65
+- **Coverage** as a number. Scanned over scanned plus skipped
+- An **effort estimate.** Config is a day. Source is a project
+- A **quantum level.** Classical is none. Post-quantum is named
+- A **remediation proof.** Present in the baseline and absent now
+- A **NIST security level.** ML-KEM is 3. LMS is 5
+- **Harvest-now-decrypt-later.** Data that outlives the deadline
 
 It is designed to support NIST IR 8547 transition planning and FIPS 203/204/205 adoption.
 
