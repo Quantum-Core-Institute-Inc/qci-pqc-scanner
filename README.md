@@ -7,7 +7,9 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![CycloneDX 1.6](https://img.shields.io/badge/CycloneDX-1.6-green.svg)](https://cyclonedx.org/)
 
-**Version:** 3.1.1
+**Version:** 3.1.2
+
+**3.1.2** adds a one-page summary, a diff against the last scan, and locks that an expired exception fails the build. Release notes: [v3.1.2](docs/releases/v3.1.2.md).
 
 **3.1.1** reports unknown for a library with no version, unassigned for a finding with no owner, and a 2030 deadline for RSA and elliptic curve. Release notes: [v3.1.1](docs/releases/v3.1.1.md).
 

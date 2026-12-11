@@ -4,6 +4,7 @@ Release summaries are listed newest first. Select a linked version for its full 
 
 | Version | Summary |
 | --- | --- |
+| [3.1.2](docs/releases/v3.1.2.md) | One-page summary, scan diff, and expired-exception lock. |
 | [3.1.1](docs/releases/v3.1.1.md) | Unknown versions, unassigned owners, and NIST deadlines. |
 | [3.1.0](docs/releases/v3.1.0.md) | CBOM import, reconciliation, dependency linking, and a migration record. |
 | [3.0.0](docs/releases/v3.0.0.md) | Scan visibility, shared Python wrapper attribution, supplied SBOM evidence, and expanded AWS TLS policy mappings. |
