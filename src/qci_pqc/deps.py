@@ -49,7 +49,7 @@ DEP_FILES = {
 
 def _ver(m) -> str:
     raw = next((g for g in m.groups() if g), "") or ""
-    return raw.lstrip("^~>=<!")
+    return raw.lstrip("^~>=<!") or "unknown"
 
 
 def scan_dependencies(root: Path) -> list[Finding]:
