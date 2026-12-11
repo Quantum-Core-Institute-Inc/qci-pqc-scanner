@@ -503,7 +503,7 @@ def role_summary(inv) -> str:
 def _ownership_cells(remediation: dict) -> str:
     cells = []
     for field in OWNERSHIP_FIELDS:
-        value = html.escape(remediation[field] or "—")
+        value = html.escape(remediation[field] or "unassigned")
         source = remediation["ownership_sources"][field]
         title = f' title="{html.escape(source)}"' if source else ""
         cells.append(f"<td{title}>{value}</td>")
