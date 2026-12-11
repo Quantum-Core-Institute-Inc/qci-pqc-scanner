@@ -2,7 +2,7 @@
 
 ## Install and run a scan
 
-Use Python 3.10 or later. The examples use v3.0.0 and run from the folder containing the downloaded wheel. Substitute the exact filename if you choose a different release. Keep the results folder outside the project you scan so later scans do not include their own reports.
+Use Python 3.10 or later. The examples use v3.1.2 and run from the folder containing the downloaded wheel. Substitute the exact filename if you choose a different release. Keep the results folder outside the project you scan so later scans do not include their own reports.
 
 ### 1. Download and verify the wheel
 
@@ -232,3 +232,15 @@ Read a CycloneDX CBOM another tool produced and compare it with the scan.
 A difference is a question, not a finding. An imported CBOM is a claim. The scan is what the files contain.
 
 A finding also names the library whose manifest is nearest, so a use is tied to the dependency that provides it.
+
+## Summary, diff, and deadlines
+
+| Output | What it says |
+|--------|--------------|
+| One-page summary | Vulnerable count, the nearest deadline, and what is unassigned. |
+| Scan diff | New, resolved, and unchanged since the last scan. |
+| Deadline | RSA and elliptic curve are deprecated after 2030. |
+| Owner | A finding with no owner says unassigned. |
+| Version | A library with no version says unknown. |
+
+An expired exception fails the build.
