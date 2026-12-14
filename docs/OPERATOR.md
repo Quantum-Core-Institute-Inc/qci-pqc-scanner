@@ -253,3 +253,15 @@ An expired exception fails the build.
 | Change type | Config, source, or artifact. A config change does not need a release. |
 | NIST control | RSA and elliptic curve map to IR 8547. MD5, SHA-1, and DES map to SP 800-131A. |
 | Scan gaps | What the scan did not read, with the reason. Empty says none. |
+
+## Migration, coverage, and effort
+
+| Output | What it says |
+|--------|--------------|
+| Migration path | RSA says ML-KEM-768 or ML-DSA-65. A post-quantum family has no path. |
+| Coverage | Scanned over scanned plus skipped. Empty is zero. |
+| Effort | Config is one day. Source is 30. Artifact is 14. |
+| Quantum level | Classical is none. Post-quantum is named. |
+| Remediation | Present in the baseline and absent now. |
+| NIST level | ML-KEM is 3. LMS is 5. Classical is zero. |
+| Harvest-now-decrypt-later | Data that outlives the deadline. |
